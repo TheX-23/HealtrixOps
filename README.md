@@ -135,10 +135,10 @@ Hyperion-2026/
 
 ## 🚦 Development Roadmap
 
-- [ ] Infrastructure monitoring and incident detection
-- [ ] Backend APIs and database integration
+- [x] Infrastructure monitoring and incident detection
+- [x] Backend APIs and database integration
 - [ ] AI-powered incident classification
-- [ ] Root cause analysis
+- [x] Root cause analysis
 - [ ] JSON-based runbook engine
 - [ ] Controlled automated recovery
 - [ ] Human approval workflow
