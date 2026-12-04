@@ -1,0 +1,97 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { ActivityFeedItem, SystemMetrics } from '@/types/api';
+
+export type WsConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'reconnecting';
+
+interface MetricSample extends SystemMetrics {
+  capturedAt: string;
+}
+
+interface AppState {
+  // Preferences (persisted)
+  apiBaseUrl: string;
+  wsUrl: string;
+  pollingIntervalMs: number;
+  notificationsEnabled: boolean;
+  reducedMotion: boolean;
+  sidebarCollapsed: boolean;
+
+  // Live runtime state (non-persisted)
+  wsStatus: WsConnectionStatus;
+  backendOnline: boolean;
+  globalSearch: string;
+  activityFeed: ActivityFeedItem[];
+  metricHistory: MetricSample[];
+
+  // Actions
+  setApiBaseUrl: (url: string) => void;
+  setWsUrl: (url: string) => void;
+  setPollingIntervalMs: (ms: number) => void;
+  setNotificationsEnabled: (enabled: boolean) => void;
+  setReducedMotion: (reduced: boolean) => void;
+  toggleSidebar: () => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setWsStatus: (status: WsConnectionStatus) => void;
+  setBackendOnline: (online: boolean) => void;
+  setGlobalSearch: (q: string) => void;
+  pushActivity: (item: ActivityFeedItem) => void;
+  clearActivity: () => void;
+  pushMetricSample: (sample: SystemMetrics) => void;
+}
+
+const defaultApiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/incidents';
+
+export const useAppStore = create<AppState>()(
+  persist(
+    (set) => ({
+      apiBaseUrl: defaultApiUrl,
+      wsUrl: defaultWsUrl,
+      pollingIntervalMs: 5000,
+      notificationsEnabled: true,
+      reducedMotion: false,
+      sidebarCollapsed: false,
+
+      wsStatus: 'disconnected',
+      backendOnline: true,
+      globalSearch: '',
+      activityFeed: [],
+      metricHistory: [],
+
+      setApiBaseUrl: (apiBaseUrl) => set({ apiBaseUrl }),
+      setWsUrl: (wsUrl) => set({ wsUrl }),
+      setPollingIntervalMs: (pollingIntervalMs) => set({ pollingIntervalMs }),
+      setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
+      setReducedMotion: (reducedMotion) => set({ reducedMotion }),
+      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      setWsStatus: (wsStatus) => set({ wsStatus }),
+      setBackendOnline: (backendOnline) => set({ backendOnline }),
+      setGlobalSearch: (globalSearch) => set({ globalSearch }),
+      pushActivity: (item) =>
+        set((s) => ({
+          activityFeed: [item, ...s.activityFeed].slice(0, 50),
+        })),
+      clearActivity: () => set({ activityFeed: [] }),
+      pushMetricSample: (sample) =>
+        set((s) => ({
+          metricHistory: [
+            ...s.metricHistory,
+            { ...sample, capturedAt: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) },
+          ].slice(-30),
+        })),
+    }),
+    {
+      name: 'healtrixops-preferences',
+      partialize: (state) => ({
+        apiBaseUrl: state.apiBaseUrl,
+        wsUrl: state.wsUrl,
+        pollingIntervalMs: state.pollingIntervalMs,
+        notificationsEnabled: state.notificationsEnabled,
+        reducedMotion: state.reducedMotion,
+        sidebarCollapsed: state.sidebarCollapsed,
+      }),
+    }
+  )
+);

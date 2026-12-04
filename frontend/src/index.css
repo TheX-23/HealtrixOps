@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-main: #030B17;
+    --bg-sidebar: #06101E;
+    --bg-card: #0A1929;
+    --accent-cyan: #00E5FF;
+    --accent-purple: #8B5CF6;
+    --accent-ai: #C026D3;
+    --status-success: #00E5A0;
+    --status-critical: #FF4757;
+    --status-warning: #F59E0B;
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --border-subtle: #1B3045;
+  }
+
+  * {
+    border-color: #1B3045;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #030B17;
+    color: #F1F5F9;
+    overflow-x: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+/* Custom dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06101E;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1B3045;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2A4A6B;
+}
+
+/* Command center glass & glow utilities */
+.glass-card {
+  background: linear-gradient(180deg, rgba(10, 25, 41, 0.92) 0%, rgba(6, 16, 30, 0.96) 100%);
+  border: 1px solid #1B3045;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 24px -4px rgba(0, 0, 0, 0.45);
+}
+
+.glass-card-hover {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.glass-card-hover:hover {
+  border-color: rgba(0, 229, 255, 0.35);
+  box-shadow: 0 8px 30px -6px rgba(0, 229, 255, 0.12);
+}
+
+.ai-panel-glow {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(10, 25, 41, 0.96) 45%, rgba(192, 38, 211, 0.08) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 28px -8px rgba(139, 92, 246, 0.25);
+}
