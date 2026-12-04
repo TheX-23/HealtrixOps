@@ -107,6 +107,16 @@ app.include_router(approvals.router)
 app.include_router(analytics.router)
 
 
+@app.get("/", tags=["Health"])
+def root():
+    """Return basic service info and useful API links."""
+    return ok(
+        data={"service": settings.APP_NAME, "docs": "/docs", "health": "/api/health"},
+        message="HealtrixOps Backend is running",
+    )
+
+
+@app.get("/health", tags=["Health"], include_in_schema=False)
 @app.get("/api/health", tags=["Health"])
 def health_check(db: Session = Depends(get_db)):
     """Return backend health and SQLite database connection status."""
