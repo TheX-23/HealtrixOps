@@ -16,6 +16,7 @@ interface AppState {
   notificationsEnabled: boolean;
   reducedMotion: boolean;
   sidebarCollapsed: boolean;
+  demoMode: boolean;
 
   // Live runtime state (non-persisted)
   wsStatus: WsConnectionStatus;
@@ -32,6 +33,7 @@ interface AppState {
   setReducedMotion: (reduced: boolean) => void;
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleDemoMode: () => void;
   setWsStatus: (status: WsConnectionStatus) => void;
   setBackendOnline: (online: boolean) => void;
   setGlobalSearch: (q: string) => void;
@@ -52,6 +54,7 @@ export const useAppStore = create<AppState>()(
       notificationsEnabled: true,
       reducedMotion: false,
       sidebarCollapsed: false,
+      demoMode: false,
 
       wsStatus: 'disconnected',
       backendOnline: true,
@@ -66,6 +69,7 @@ export const useAppStore = create<AppState>()(
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      toggleDemoMode: () => set((s) => ({ demoMode: !s.demoMode, sidebarCollapsed: !s.demoMode })),
       setWsStatus: (wsStatus) => set({ wsStatus }),
       setBackendOnline: (backendOnline) => set({ backendOnline }),
       setGlobalSearch: (globalSearch) => set({ globalSearch }),

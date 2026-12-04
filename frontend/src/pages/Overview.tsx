@@ -2,11 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Cpu,
-  HardDrive,
-  MemoryStick,
-  Clock,
-  BrainCircuit,
   Activity,
   ShieldAlert,
   CheckCircle2,
@@ -25,8 +20,6 @@ import {
   ResponsiveContainer,
   CartesianGrid,
   Legend,
-  LineChart,
-  Line,
 } from 'recharts';
 import { analyticsApi } from '@/api/analytics';
 import { incidentsApi } from '@/api/incidents';
@@ -34,7 +27,14 @@ import { monitoringApi } from '@/api/monitoring';
 import { useAppStore } from '@/store/useAppStore';
 import { SeverityBadge, StatusBadge, RiskBadge } from '@/components/common/Badges';
 import { LoadingSkeleton, ErrorState, EmptyState } from '@/components/common/StateViews';
-import { cn, formatRelativeTime, formatUptime } from '@/utils/format';
+import { motion } from 'framer-motion';
+import { AICoreOrb, mapStatusToCoreState } from '@/components/dashboard/AICoreOrb';
+import { NeuralSphere } from '@/components/dashboard/NeuralSphere';
+import { SpeedometerGauge } from '@/components/dashboard/SpeedometerGauge';
+import { UptimeInstrument } from '@/components/dashboard/UptimeInstrument';
+import { TopologyMap } from '@/components/dashboard/TopologyMap';
+import { IncidentSimulator } from '@/components/dashboard/IncidentSimulator';
+import { cn, formatRelativeTime } from '@/utils/format';
 
 const PIPELINE_STAGES = [
   { key: 'DETECTED', label: 'Detection' },
@@ -59,13 +59,13 @@ function getStageIndex(status?: string): number {
 export function Overview() {
   const navigate = useNavigate();
   const pollingIntervalMs = useAppStore((s) => s.pollingIntervalMs);
-  const metricHistory = useAppStore((s) => s.metricHistory);
+  const backendOnline = useAppStore((s) => s.backendOnline);
   const pushMetricSample = useAppStore((s) => s.pushMetricSample);
   const activityFeed = useAppStore((s) => s.activityFeed);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const [trendRange, setTrendRange] = useState<'all' | '7d' | '3d'>('all');
 
-  const { data: metrics, isLoading: metricsLoading } = useQuery({
+  const { data: metrics } = useQuery({
     queryKey: ['monitoring', 'metrics'],
     queryFn: monitoringApi.metrics,
     refetchInterval: pollingIntervalMs,
@@ -133,109 +133,50 @@ export function Overview() {
   }, [incidents, globalSearch]);
 
   const activeStageIdx = getStageIndex(latestAnalyzed?.status);
+  const coreState = mapStatusToCoreState(latestAnalyzed?.status);
 
   return (
-    <div className="space-y-6">
-      {/* Top KPI Cards */}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className="space-y-6"
+    >
+      {/* Top Instrument Cluster Gauges */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {[
-          {
-            label: 'CPU Utilization',
-            value: typeof metrics?.cpu_percent === 'number' ? `${metrics.cpu_percent.toFixed(1)}%` : '—',
-            percent: metrics?.cpu_percent ?? 0,
-            icon: Cpu,
-            dataKey: 'cpu_percent' as const,
-            color:
-              (metrics?.cpu_percent ?? 0) > 85
-                ? '#FF4757'
-                : (metrics?.cpu_percent ?? 0) > 65
-                ? '#F59E0B'
-                : '#00E5FF',
-          },
-          {
-            label: 'Memory Usage',
-            value: typeof metrics?.memory_percent === 'number' ? `${metrics.memory_percent.toFixed(1)}%` : '—',
-            percent: metrics?.memory_percent ?? 0,
-            icon: MemoryStick,
-            dataKey: 'memory_percent' as const,
-            color:
-              (metrics?.memory_percent ?? 0) > 85
-                ? '#FF4757'
-                : (metrics?.memory_percent ?? 0) > 70
-                ? '#F59E0B'
-                : '#8B5CF6',
-          },
-          {
-            label: 'Disk Usage',
-            value: typeof metrics?.disk_percent === 'number' ? `${metrics.disk_percent.toFixed(1)}%` : '—',
-            percent: metrics?.disk_percent ?? 0,
-            icon: HardDrive,
-            dataKey: 'disk_percent' as const,
-            color:
-              (metrics?.disk_percent ?? 0) > 85
-                ? '#FF4757'
-                : (metrics?.disk_percent ?? 0) > 75
-                ? '#F59E0B'
-                : '#00E5A0',
-          },
-          {
-            label: 'System Uptime',
-            value: metrics ? formatUptime(metrics.uptime_seconds) : '—',
-            percent: metrics ? 100 : 0,
-            icon: Clock,
-            dataKey: null,
-            color: '#00E5A0',
-          },
-        ].map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={kpi.label} className="glass-card glass-card-hover rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#94A3B8]">{kpi.label}</span>
-                <div
-                  className="w-8 h-8 rounded-xl flex items-center justify-center border"
-                  style={{
-                    backgroundColor: `${kpi.color}15`,
-                    borderColor: `${kpi.color}40`,
-                    color: kpi.color,
-                  }}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="flex items-end justify-between gap-2">
-                <div className="text-2xl font-bold text-[#F1F5F9] tracking-tight">
-                  {metricsLoading && !metrics ? '...' : kpi.value}
-                </div>
-                {kpi.dataKey && metricHistory.length > 1 && (
-                  <div className="w-24 h-8">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={metricHistory.slice(-12)}>
-                        <Line
-                          type="monotone"
-                          dataKey={kpi.dataKey}
-                          stroke={kpi.color}
-                          strokeWidth={2}
-                          dot={false}
-                          isAnimationActive={false}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[#06101E] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, kpi.percent))}%`,
-                    backgroundColor: kpi.color,
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
+        <SpeedometerGauge
+          label="CPU Utilization"
+          value={metrics?.cpu_percent}
+          accentColor="#22D3EE"
+          disconnected={!backendOnline}
+          subtitle="Host CPU (Psutil)"
+        />
+        <SpeedometerGauge
+          label="Memory Usage"
+          value={metrics?.memory_percent}
+          accentColor="#F59E0B"
+          disconnected={!backendOnline}
+          subtitle={
+            typeof metrics?.memory_used_mb === 'number' && typeof metrics?.memory_total_mb === 'number'
+              ? `${(Number(metrics.memory_used_mb) / 1024).toFixed(1)} / ${(Number(metrics.memory_total_mb) / 1024).toFixed(1)} GB`
+              : 'Host RAM (Psutil)'
+          }
+        />
+        <SpeedometerGauge
+          label="Disk Usage"
+          value={metrics?.disk_percent}
+          accentColor="#10B981"
+          disconnected={!backendOnline}
+          subtitle={
+            typeof metrics?.disk_used_gb === 'number' && typeof metrics?.disk_total_gb === 'number'
+              ? `${Number(metrics.disk_used_gb).toFixed(0)} / ${Number(metrics.disk_total_gb).toFixed(0)} GB`
+              : 'Host Filesystem'
+          }
+        />
+        <UptimeInstrument
+          uptimeSeconds={metrics?.uptime_seconds}
+          disconnected={!backendOnline}
+        />
       </div>
 
       {/* Incident Overview Strip */}
@@ -334,24 +275,19 @@ export function Overview() {
         {/* AI Operations Agent Panel */}
         <div className="ai-panel-glow rounded-2xl p-5 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 flex items-center justify-center text-[#C026D3]">
-                <BrainCircuit className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-[#F1F5F9]">AI Operations Agent</h2>
-                <p className="text-[11px] text-[#94A3B8]">
-                  Mode: <span className="text-[#C026D3] font-semibold uppercase">{health?.ai_mode || '—'}</span>
-                </p>
-              </div>
-            </div>
+            <AICoreOrb state={coreState} />
             <button
               onClick={() => navigate('/ai-diagnosis')}
-              className="text-xs text-[#00E5FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs text-[#22D3EE] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
               Workspace <ExternalLink className="w-3 h-3" />
             </button>
           </div>
+          <div className="text-[11px] text-[#94A3B8] -mt-2">
+            AI Mode: <span className="text-[#F59E0B] font-semibold uppercase">{health?.ai_mode || '—'}</span>
+          </div>
+
+          <NeuralSphere state={coreState} />
 
           {latestAnalyzed ? (
             <div className="space-y-2.5 text-xs">
@@ -449,6 +385,16 @@ export function Overview() {
             );
           })}
         </div>
+      </div>
+
+      {/* Infrastructure Topology & Live Incident Simulator */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <TopologyMap
+          backendHealthy={health?.status === 'healthy'}
+          dbConnected={health?.database === 'connected'}
+          hasCriticalIncident={(overview?.critical_incidents ?? 0) > 0}
+        />
+        <IncidentSimulator />
       </div>
 
       {/* Bottom Grid: Active Incidents + System Health + Live Activity Feed */}
@@ -600,6 +546,6 @@ export function Overview() {
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

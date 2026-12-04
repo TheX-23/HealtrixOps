@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Cpu, Database, HardDrive, MemoryStick, Send, Server } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Database, Send, Server } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { toast } from 'sonner';
 import { monitoringApi } from '@/api/monitoring';
 import { useAppStore } from '@/store/useAppStore';
-import { formatUptime } from '@/utils/format';
+import { SpeedometerGauge } from '@/components/dashboard/SpeedometerGauge';
+import { UptimeInstrument } from '@/components/dashboard/UptimeInstrument';
+import { TopologyMap } from '@/components/dashboard/TopologyMap';
 import type { SeverityLevel } from '@/types/api';
 
 export function Monitoring() {
@@ -59,8 +62,15 @@ export function Monitoring() {
     });
   };
 
+  const backendOnline = useAppStore((s) => s.backendOnline);
+
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="space-y-6"
+    >
       {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 glass-card rounded-2xl p-4">
         <div className="flex items-center gap-4 text-xs">
@@ -94,37 +104,40 @@ export function Monitoring() {
         </div>
       </div>
 
-      {/* Current Metrics */}
+      {/* Current Metrics Instrument Cluster */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="glass-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-            <span>CPU</span>
-            <Cpu className="w-4 h-4 text-[#00E5FF]" />
-          </div>
-          <div className="text-2xl font-bold mt-2">{typeof metrics?.cpu_percent === 'number' ? `${metrics.cpu_percent.toFixed(1)}%` : '—'}</div>
-        </div>
-        <div className="glass-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-            <span>Memory</span>
-            <MemoryStick className="w-4 h-4 text-[#8B5CF6]" />
-          </div>
-          <div className="text-2xl font-bold mt-2">{typeof metrics?.memory_percent === 'number' ? `${metrics.memory_percent.toFixed(1)}%` : '—'}</div>
-        </div>
-        <div className="glass-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-            <span>Disk</span>
-            <HardDrive className="w-4 h-4 text-[#00E5A0]" />
-          </div>
-          <div className="text-2xl font-bold mt-2">{typeof metrics?.disk_percent === 'number' ? `${metrics.disk_percent.toFixed(1)}%` : '—'}</div>
-        </div>
-        <div className="glass-card rounded-2xl p-4">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-            <span>Uptime</span>
-            <Activity className="w-4 h-4 text-[#F59E0B]" />
-          </div>
-          <div className="text-2xl font-bold mt-2">{metrics ? formatUptime(metrics.uptime_seconds) : '—'}</div>
-        </div>
+        <SpeedometerGauge
+          label="CPU Utilization"
+          value={metrics?.cpu_percent}
+          accentColor="#22D3EE"
+          disconnected={!backendOnline}
+          subtitle="Host CPU (Psutil)"
+        />
+        <SpeedometerGauge
+          label="Memory Usage"
+          value={metrics?.memory_percent}
+          accentColor="#F59E0B"
+          disconnected={!backendOnline}
+          subtitle="Host RAM (Psutil)"
+        />
+        <SpeedometerGauge
+          label="Disk Usage"
+          value={metrics?.disk_percent}
+          accentColor="#10B981"
+          disconnected={!backendOnline}
+          subtitle="Host Filesystem"
+        />
+        <UptimeInstrument
+          uptimeSeconds={metrics?.uptime_seconds}
+          disconnected={!backendOnline}
+        />
       </div>
+
+      <TopologyMap
+        backendHealthy={health?.status === 'healthy'}
+        dbConnected={health?.database === 'connected'}
+        hasCriticalIncident={false}
+      />
 
       {/* Live Chart + Test Event Form */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -218,6 +231,6 @@ export function Monitoring() {
           </form>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
