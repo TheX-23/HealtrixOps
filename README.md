@@ -161,5 +161,5 @@ Build a functional AI-driven IT operations agent capable of reducing manual inci
 **Event:** HYPERION 2026  
 **Problem Statement:** PS 2.1  
 **Project:** Autonomous IT Incident Triage & Runbook Execution Agent  
-**Category:** Agentic AI | IT Automation | Cybersecurity
+**Category:** Agentic AI | IT Automation | Cybersecurity 
 
