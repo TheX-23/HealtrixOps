@@ -144,6 +144,15 @@ class ApprovalResponse(BaseModel):
     created_at: datetime
     approved_at: Optional[datetime] = None
     expires_at: Optional[datetime] = None
+    runbook_name: Optional[str] = None
+    incident_title: Optional[str] = None
+    affected_infrastructure: Optional[str] = None
+    diagnosis: Optional[str] = None
+    evidence: Optional[str] = None
+    operational_impact: Optional[str] = None
+    snapshot_recorded: bool = False
+    execution_status: Optional[str] = None
+    verification_status: Optional[str] = None
 
 
 class AuditLogResponse(BaseModel):

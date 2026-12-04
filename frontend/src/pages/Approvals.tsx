@@ -1,212 +1,219 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ShieldCheck, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { approvalsApi } from '@/api/approvals';
-import { RiskBadge, StatusBadge } from '@/components/common/Badges';
-import { ConfirmDialog, EmptyState, ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
-import { formatTimestamp } from '@/utils/format';
+import { RiskBadge } from '@/components/common/Badges';
+import { ConfirmDialog, ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
 import { useAppStore } from '@/store/useAppStore';
 import type { Approval } from '@/types/api';
+import { formatTimestamp } from '@/utils/format';
+
+const muted = 'text-[#94A3B8]';
+const control = 'rounded-lg border border-[#252D32] bg-[#080B14] px-3 py-2 text-xs text-[#F8FAFC]';
+const decisionButton = 'rounded-lg border px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40';
+const colors: Record<string, string> = {
+  PENDING: 'text-[#F59E0B]',
+  APPROVED: 'text-[#10B981]',
+  REJECTED: 'text-[#F43F5E]',
+};
+
+function statusLabel(value: string) {
+  return value.trim().toUpperCase();
+}
+
+function runbook(approval: Approval) {
+  return approval.runbook_name || approval.runbook_id || '—';
+}
+
+function Details({ approval }: { approval: Approval }) {
+  return (
+    <dl className="grid gap-3 text-xs sm:grid-cols-2">
+      {[
+        ['Affected infrastructure', approval.affected_infrastructure],
+        ['Proposed recovery action', approval.requested_action],
+        ['AI diagnosis', approval.diagnosis],
+        ['Operational impact', approval.operational_impact],
+        ['Security validation', approval.snapshot_recorded ? 'Approval snapshot recorded' : 'Snapshot unavailable'],
+        ['Expires', approval.expires_at ? formatTimestamp(approval.expires_at) : null],
+        ['Execution', approval.execution_status],
+        ['Recovery verification', approval.verification_status],
+      ].map(([label, value]) => (
+        <div key={label}><dt className={muted}>{label}</dt><dd className="mt-0.5 break-words">{value || '—'}</dd></div>
+      ))}
+      {approval.evidence && (
+        <div className="sm:col-span-2">
+          <dt className={muted}>Supporting evidence</dt>
+          <dd className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words">{approval.evidence}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
 export function Approvals() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-
-  const actor = useAppStore((state) => state.authActor) ?? 'admin';
-  const canDecide = useAppStore((state) => state.authRole) === 'admin';
-  const [comment, setComment] = useState('Approved after risk review');
-  const [decisionTarget, setDecisionTarget] = useState<{
-    approval: Approval;
-    action: 'approve' | 'reject';
-  } | null>(null);
-
-  const { data: approvals, isLoading, error, refetch } = useQuery({
+  const client = useQueryClient();
+  const administrator = useAppStore((state) => state.authRole === 'admin');
+  const actor = useAppStore((state) => state.authActor);
+  const online = useAppStore((state) => state.backendOnline);
+  const reducedMotion = useAppStore((state) => state.reducedMotion);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
+  const [newestFirst, setNewestFirst] = useState(true);
+  const [comment, setComment] = useState('');
+  const [decision, setDecision] = useState<{ approval: Approval; action: 'approve' | 'reject' } | null>(null);
+  const { data = [], isLoading, error, refetch } = useQuery({
     queryKey: ['approvals'],
     queryFn: approvalsApi.list,
     refetchInterval: 10000,
   });
-
-  const decisionMutation = useMutation({
-    mutationFn: ({ id, action }: { id: number; action: 'approve' | 'reject' }) =>
-      action === 'approve'
-        ? approvalsApi.approve(id, { actor: actor || 'admin', comment: comment.trim() || 'Approved' })
-        : approvalsApi.reject(id, { actor: actor || 'admin', comment: comment.trim() || 'Rejected' }),
-    onSuccess: (_, vars) => {
-      toast.success(`Approval #${vars.id} ${vars.action}d`);
-      queryClient.invalidateQueries({ queryKey: ['approvals'] });
-      queryClient.invalidateQueries({ queryKey: ['incidents'] });
-      queryClient.invalidateQueries({ queryKey: ['executions'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      setDecisionTarget(null);
+  const mutation = useMutation({
+    mutationFn: ({ id, action, review }: { id: number; action: 'approve' | 'reject'; review: string }) =>
+      approvalsApi.decide(id, action, review),
+    onSuccess: (approval) => {
+      client.setQueryData<Approval[]>(['approvals'], (rows) =>
+        rows?.map((row) => row.id === approval.id ? approval : row));
+      toast.success('Approval #' + approval.id + ' ' + statusLabel(approval.approval_status).toLowerCase());
+      setDecision(null);
+      for (const key of ['incidents', 'executions', 'tickets', 'analytics']) {
+        void client.invalidateQueries({ queryKey: [key] });
+      }
     },
-    onError: (err: Error) => {
-      toast.error(err.message);
-      setDecisionTarget(null);
-    },
+    onError: (failure) => toast.error(failure.message),
+    onSettled: () => { void client.invalidateQueries({ queryKey: ['approvals'] }); },
   });
 
-  if (error) return <ErrorState message={error.message} onRetry={() => refetch()} />;
   if (isLoading) return <LoadingSkeleton rows={4} />;
+  if (error) return <ErrorState message={error.message} onRetry={() => refetch()} />;
 
-  const pending = (approvals || []).filter((a) => a.status.toUpperCase() === 'PENDING');
-  const approvedCount = (approvals || []).filter((a) => a.status.toUpperCase() === 'APPROVED').length;
-  const rejectedCount = (approvals || []).filter((a) => a.status.toUpperCase() === 'REJECTED').length;
-  const history = (approvals || []).filter((a) => a.status.toUpperCase() !== 'PENDING');
+  const pending = data.filter((row) => statusLabel(row.approval_status) === 'PENDING');
+  const historical = data.filter((row) => statusLabel(row.approval_status) !== 'PENDING');
+  const statuses = [...new Set(['APPROVED', 'REJECTED', ...historical.map((row) => statusLabel(row.approval_status))])];
+  const query = search.trim().toLowerCase();
+  const history = historical.filter((row) => {
+    const searchable = [row.id, row.incident_id, row.incident_title, row.runbook_name,
+      row.runbook_id, row.approved_by, row.decision_comment].join(' ').toLowerCase();
+    return (!filter || filter === statusLabel(row.approval_status)) && searchable.includes(query);
+  }).sort((a, b) => newestFirst
+    ? Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id
+    : Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+
+  function openDecision(approval: Approval, action: 'approve' | 'reject') {
+    setComment('');
+    setDecision({ approval, action });
+  }
+
+  const active = decision && pending.some((row) => row.id === decision.approval.id);
+  const confirmLabel = decision?.action === 'reject' ? 'Reject' : 'Approve';
 
   return (
-    <div className="space-y-6">
-      {/* Compact Summary Strip */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="glass-card rounded-xl p-3.5">
-          <div className="text-[11px] text-[#94A3B8]">Pending</div>
-          <div className="text-xl font-bold text-[#F59E0B] mt-0.5">{pending.length}</div>
-        </div>
-        <div className="glass-card rounded-xl p-3.5">
-          <div className="text-[11px] text-[#94A3B8]">Approved</div>
-          <div className="text-xl font-bold text-[#10B981] mt-0.5">{approvedCount}</div>
-        </div>
-        <div className="glass-card rounded-xl p-3.5">
-          <div className="text-[11px] text-[#94A3B8]">Rejected</div>
-          <div className="text-xl font-bold text-[#EF4444] mt-0.5">{rejectedCount}</div>
-        </div>
-      </div>
-
-      {/* Actor & Comment Bar */}
-      <div className="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-5 h-5 text-[#F59E0B]" />
-          <div>
-            <div className="text-sm font-semibold text-[#F1F5F9]">
-              Pending Approvals: <span className="text-[#F59E0B]">{pending.length}</span>
+    <div className="space-y-5">
+      <div className="grid grid-cols-3 gap-3" aria-live="polite">
+        {['PENDING', 'APPROVED', 'REJECTED'].map((status) => (
+          <div key={status} className="glass-card rounded-xl p-3.5">
+            <div className={'text-xs capitalize ' + muted}>{status.toLowerCase()}</div>
+            <div className={'text-xl font-bold ' + colors[status]}>
+              {data.filter((row) => statusLabel(row.approval_status) === status).length}
             </div>
-            <div className="text-xs text-[#94A3B8]">High-risk runbooks require explicit human authorization</div>
+          </div>
+        ))}
+      </div>
+      {!online && <p role="status" className="text-xs text-[#F59E0B]">Backend offline. Decisions are paused.</p>}
+      <section aria-label="Pending approvals" className="space-y-3">
+        <h2 className="text-sm font-semibold">Pending Approvals</h2>
+        {pending.length === 0 && <p className={'glass-card rounded-xl p-4 text-xs ' + muted}>No pending approvals.</p>}
+        <div className="grid gap-4 xl:grid-cols-2">
+          <AnimatePresence initial={false}>
+            {pending.map((approval) => (
+              <motion.article key={approval.id} layout={!reducedMotion} initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }} exit={reducedMotion ? undefined : { opacity: 0 }}
+                className="glass-card space-y-4 rounded-2xl border border-[#F59E0B]/30 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs text-[#22D3EE]">Approval #{approval.id}</div>
+                    <Link className="text-sm font-semibold hover:underline" to={'/incidents/' + approval.incident_id}>
+                      #{approval.incident_id} {approval.incident_title}
+                    </Link>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck aria-hidden="true" className="h-5 w-5 text-[#F59E0B] motion-safe:animate-pulse" />
+                    <RiskBadge risk={approval.risk_level} />
+                  </div>
+                </div>
+                <p className={'text-xs ' + muted}>{runbook(approval)} · Requested {formatTimestamp(approval.created_at)}</p>
+                <Details approval={approval} />
+                <div className="flex gap-2">
+                  <button type="button" disabled={!administrator || !online || !approval.snapshot_recorded || mutation.isPending}
+                    onClick={() => openDecision(approval, 'approve')}
+                    className={decisionButton + ' border-emerald-500/40 bg-emerald-500/15 text-emerald-300'}>Approve</button>
+                  <button type="button" disabled={!administrator || !online || mutation.isPending}
+                    onClick={() => openDecision(approval, 'reject')}
+                    className={decisionButton + ' border-rose-500/40 bg-rose-500/15 text-rose-300'}>Reject</button>
+                </div>
+              </motion.article>
+            ))}
+          </AnimatePresence>
+        </div>
+      </section>
+
+      <section className="glass-card space-y-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Approval History</h2>
+          <div className="flex flex-wrap gap-2">
+            <input className={control} aria-label="Search approval history" placeholder="Search approvals" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <select className={control} aria-label="Filter by decision" value={filter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="">All decisions</option>
+              {statuses.map((status) => <option key={status}>{status}</option>)}
+            </select>
+            <button type="button" className={control} onClick={() => setNewestFirst((value) => !value)}>
+              {newestFirst ? 'Newest first' : 'Oldest first'}
+            </button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <input
-            value={actor}
-            readOnly
-            aria-label="Signed-in reviewer"
-            placeholder="Actor (e.g., admin)"
-            className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9] w-36"
-          />
-          <input
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Decision comment"
-            className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9] w-60"
-          />
-        </div>
-      </div>
-
-      {/* Pending List */}
-      {pending.length === 0 ? (
-        <EmptyState
-          title="No pending approvals"
-          description="All high-risk remediation requests have been reviewed."
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {pending.map((app) => (
-            <div key={app.id} className="glass-card rounded-2xl p-5 space-y-4 border-[#F59E0B]/35">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs text-[#00E5FF]">Approval #{app.id}</span>
-                <RiskBadge risk={app.risk_level || 'HIGH'} />
-              </div>
-
-              <div className="text-xs space-y-1">
-                <div>
-                  Incident:{' '}
-                  <button
-                    onClick={() => navigate(`/incidents/${app.incident_id}`)}
-                    className="text-[#00E5FF] hover:underline font-medium cursor-pointer"
-                  >
-                    #{app.incident_id}
-                  </button>
-                </div>
-                <div>
-                  Runbook: <span className="font-mono text-[#F1F5F9]">{app.runbook_id}</span>
-                </div>
-                <div className="text-[#94A3B8]">Requested: {formatTimestamp(app.created_at)}</div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  disabled={!canDecide}
-                  onClick={() => setDecisionTarget({ approval: app, action: 'approve' })}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#00E5A0] hover:bg-[#00E5A0]/90 text-[#030B17] text-xs font-semibold cursor-pointer"
-                >
-                  <Check className="w-4 h-4" />
-                  Approve
-                </button>
-                <button
-                  disabled={!canDecide}
-                  onClick={() => setDecisionTarget({ approval: app, action: 'reject' })}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF4757]/15 hover:bg-[#FF4757]/25 text-[#FF4757] border border-[#FF4757]/40 text-xs font-semibold cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                  Reject
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* History */}
-      {history.length > 0 && (
-        <div className="glass-card rounded-2xl p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-[#F1F5F9]">Approval History</h3>
+        {history.length === 0 ? (
+          <p className={'py-2 text-xs ' + muted}>{historical.length ? 'No approvals match these filters.' : 'No approval decisions recorded.'}</p>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#1B3045] text-[11px] text-[#94A3B8] uppercase">
-                  <th className="py-2 px-3">ID</th>
-                  <th className="py-2 px-3">Incident</th>
-                  <th className="py-2 px-3">Runbook</th>
-                  <th className="py-2 px-3">Status</th>
-                  <th className="py-2 px-3">Actor</th>
-                  <th className="py-2 px-3">Comment</th>
-                </tr>
+            <table className="w-full text-left text-xs [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2">
+              <thead className={'border-b border-[#252D32] ' + muted}>
+                <tr>{['Approval', 'Incident', 'Runbook', 'Risk', 'Decision', 'Reviewer', 'Comment', 'Requested', 'Reviewed'].map((heading) => <th scope="col" key={heading}>{heading}</th>)}</tr>
               </thead>
-              <tbody className="divide-y divide-[#1B3045]/60">
-                {history.map((app) => (
-                  <tr key={app.id}>
-                    <td className="py-2.5 px-3 font-mono text-[#00E5FF]">#{app.id}</td>
-                    <td className="py-2.5 px-3">#{app.incident_id}</td>
-                    <td className="py-2.5 px-3 font-mono">{app.runbook_id}</td>
-                    <td className="py-2.5 px-3">
-                      <StatusBadge status={app.status} />
-                    </td>
-                    <td className="py-2.5 px-3 text-[#94A3B8]">{app.actor || '—'}</td>
-                    <td className="py-2.5 px-3 text-[#94A3B8]">{app.comment || '—'}</td>
+              <tbody className="divide-y divide-[#252D32]">
+                {history.map((approval) => (
+                  <tr key={approval.id}>
+                    <td><details><summary className="cursor-pointer text-[#22D3EE]">#{approval.id}</summary><div className="min-w-60 pt-2"><Details approval={approval} /></div></details></td>
+                    <td><Link className="hover:underline" to={'/incidents/' + approval.incident_id}>#{approval.incident_id}</Link></td>
+                    <td>{runbook(approval)}</td>
+                    <td><RiskBadge risk={approval.risk_level} /></td>
+                    <td className={colors[statusLabel(approval.approval_status)] || muted}>{statusLabel(approval.approval_status)}</td>
+                    <td>{approval.approved_by || '—'}</td>
+                    <td className="max-w-56 break-words">{approval.decision_comment || '—'}</td>
+                    <td>{formatTimestamp(approval.created_at)}</td>
+                    <td>{formatTimestamp(approval.approved_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        )}
+      </section>
 
-      <ConfirmDialog
-        open={Boolean(decisionTarget)}
-        title={`${decisionTarget?.action === 'approve' ? 'Approve' : 'Reject'} Request #${decisionTarget?.approval.id}?`}
-        description={`Actor: "${actor}" — Comment: "${comment}"`}
-        confirmLabel={decisionTarget?.action === 'approve' ? 'Approve' : 'Reject'}
-        destructive={decisionTarget?.action === 'reject'}
-        loading={decisionMutation.isPending}
-        onConfirm={() =>
-          decisionTarget &&
-          decisionMutation.mutate({
-            id: decisionTarget.approval.id,
-            action: decisionTarget.action,
-          })
-        }
-        onCancel={() => setDecisionTarget(null)}
-      />
+      {decision && (
+        <ConfirmDialog open title={confirmLabel + ' approval #' + decision.approval.id + '?'}
+          description={active ? 'Signed-in reviewer: ' + (actor || '—') : 'This request is no longer pending.'}
+          confirmLabel={confirmLabel} destructive={decision.action === 'reject'} loading={mutation.isPending}
+          confirmDisabled={!administrator || !online || !active || !comment.trim()}
+          onCancel={() => setDecision(null)}
+          onConfirm={() => mutation.mutate({ id: decision.approval.id, action: decision.action, review: comment.trim() })}>
+          <label className="block space-y-1 text-xs">
+            <span>{decision.action === 'reject' ? 'Rejection reason' : 'Review comment'}</span>
+            <textarea className={control + ' block w-full'} required maxLength={1000} rows={3} value={comment}
+              disabled={mutation.isPending} onChange={(event) => setComment(event.target.value)} />
+          </label>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

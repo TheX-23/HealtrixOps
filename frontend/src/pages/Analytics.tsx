@@ -64,7 +64,7 @@ export function Analytics() {
     if (!approvals) return [];
     const counts: Record<string, number> = {};
     approvals.forEach((a) => {
-      counts[a.status] = (counts[a.status] || 0) + 1;
+      counts[a.approval_status] = (counts[a.approval_status] || 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [approvals]);

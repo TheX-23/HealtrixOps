@@ -122,19 +122,24 @@ export interface Execution {
 export interface Approval {
   id: number;
   incident_id: number;
-  runbook_id: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
-  risk_level?: string;
-  requested_by?: string;
-  actor?: string | null;
-  comment?: string | null;
+  approval_status: string;
+  risk_level: string;
+  requested_action: string;
   created_at: string;
-  decided_at?: string | null;
-}
-
-export interface ApprovalDecisionPayload {
-  actor: string;
-  comment: string;
+  approved_at?: string | null;
+  approved_by?: string | null;
+  decision_comment?: string | null;
+  runbook_id?: string | null;
+  runbook_name?: string | null;
+  incident_title?: string | null;
+  affected_infrastructure?: string | null;
+  diagnosis?: string | null;
+  evidence?: string | null;
+  operational_impact?: string | null;
+  snapshot_recorded?: boolean;
+  execution_status?: string | null;
+  verification_status?: string | null;
+  expires_at?: string | null;
 }
 
 export interface Ticket {

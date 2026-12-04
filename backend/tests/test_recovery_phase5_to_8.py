@@ -194,7 +194,7 @@ def test_end_to_end_isolated_demo_scenarios_a_b_d_e(
         a for a in client.get("/api/approvals?status=PENDING", headers=operator_headers).json()["data"]
         if a["execution_id"] == ex_a["id"]
     ][0]
-    assert client.post(f"/api/approvals/{app_a['id']}/approve", json={}, headers=admin_headers).status_code == 200
+    assert client.post(f"/api/approvals/{app_a['id']}/approve", json={"comment": "Reviewed the isolated demo recovery"}, headers=admin_headers).status_code == 200
 
     inc_a_after = client.get(f"/api/incidents/{inc_a['id']}", headers=operator_headers).json()["data"]
     assert inc_a_after["status"] == "RESOLVED"
@@ -301,7 +301,7 @@ def test_preliminary_negative_path_verification_failure_and_net_port_restriction
             a for a in client.get("/api/approvals?status=PENDING", headers=operator_headers).json()["data"]
             if a["execution_id"] == ex["id"]
         ][0]["id"]
-        assert client.post(f"/api/approvals/{app_id}/approve", json={}, headers=admin_headers).status_code == 200
+        assert client.post(f"/api/approvals/{app_id}/approve", json={"comment": "Reviewed the isolated demo recovery"}, headers=admin_headers).status_code == 200
 
     inc_after = client.get(f"/api/incidents/{inc['id']}", headers=operator_headers).json()["data"]
     assert inc_after["status"] == "FAILED"

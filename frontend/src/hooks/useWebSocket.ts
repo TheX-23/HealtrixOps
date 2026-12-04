@@ -106,6 +106,7 @@ export function useWebSocket() {
                 authenticatedRef.current = true;
                 attemptRef.current = 0;
                 setWsStatus('connected');
+                queryClient.invalidateQueries({ queryKey: ['approvals'] });
               } else if (parsed.event === 'auth_error') {
                 authRejectedRef.current = true;
                 ws.close(1008);
@@ -126,7 +127,7 @@ export function useWebSocket() {
 
             queryClient.invalidateQueries({ queryKey: ['incidents'] });
             queryClient.invalidateQueries({ queryKey: ['analytics'] });
-            if (eventName.includes('approval')) {
+            if (eventName.includes('approval') || eventName.includes('execution') || eventName.includes('verification') || eventName === 'incident_resolved') {
               queryClient.invalidateQueries({ queryKey: ['approvals'] });
             }
             if (eventName.includes('execution')) {

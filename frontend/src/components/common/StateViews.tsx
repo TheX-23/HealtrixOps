@@ -68,6 +68,8 @@ export function ConfirmDialog({
   confirmLabel = 'Confirm',
   destructive = false,
   loading = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onCancel,
 }: {
@@ -77,15 +79,18 @@ export function ConfirmDialog({
   confirmLabel?: string;
   destructive?: boolean;
   loading?: boolean;
+  confirmDisabled?: boolean;
+  children?: React.ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="glass-card rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div role="dialog" aria-modal="true" aria-label={title} className="glass-card rounded-2xl max-w-md w-full p-6 space-y-4">
         <h3 className="text-base font-semibold text-[#F1F5F9]">{title}</h3>
         <p className="text-sm text-[#94A3B8]">{description}</p>
+        {children}
         <div className="flex items-center justify-end gap-2 pt-2">
           <button
             type="button"
@@ -98,7 +103,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
               destructive
                 ? 'bg-[#FF4757] hover:bg-[#FF4757]/90 text-white'

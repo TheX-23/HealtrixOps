@@ -100,7 +100,7 @@ def test_role_based_read_write_and_forged_actor_protection(
     # Admin approves with forged payload.actor -> server records authenticated 'admin'
     approve_resp = client.post(
         f"/api/approvals/{approval_id}/approve",
-        json={"actor": "forged_actor_name"},
+        json={"actor": "forged_actor_name", "comment": "Reviewed target and impact"},
         headers=admin_headers,
     )
     assert approve_resp.status_code == 200
@@ -303,7 +303,7 @@ def test_execution_incident_and_ticket_state_machines(
     ][0]
     assert client.post(
         f"/api/approvals/{pending_approval['id']}/reject",
-        json={},
+        json={"comment": "Action rejected during policy review"},
         headers=admin_headers,
     ).status_code == 200
     assert client.patch(
