@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import SessionLocal, get_db, init_db
 from app.routes import (
+    ai,
     analytics,
     approvals,
     executions,
@@ -105,6 +106,7 @@ app.include_router(runbooks.router)
 app.include_router(executions.router)
 app.include_router(approvals.router)
 app.include_router(analytics.router)
+app.include_router(ai.router, prefix="/api/ai", tags=["AI Diagnostics"])
 
 
 @app.get("/", tags=["Health"])

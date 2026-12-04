@@ -1,0 +1,60 @@
+{
+  "runbooks": [
+    {
+      "id": "SERVER-001",
+      "name": "Server Health Recovery",
+      "category": "SERVER",
+      "description": "Diagnose and recover an unavailable demo server or container",
+      "risk_level": "HIGH",
+      "requires_approval": true
+    },
+    {
+      "id": "CPU-001",
+      "name": "High CPU Recovery",
+      "category": "PERFORMANCE",
+      "description": "Identify resource-intensive processes and apply controlled recovery",
+      "risk_level": "MEDIUM",
+      "requires_approval": true
+    },
+    {
+      "id": "DB-001",
+      "name": "Database Connectivity Recovery",
+      "category": "DATABASE",
+      "description": "Verify database availability and execute the approved recovery procedure",
+      "risk_level": "HIGH",
+      "requires_approval": true
+    },
+    {
+      "id": "MEMORY-001",
+      "name": "Memory Exhaustion Mitigation",
+      "category": "PERFORMANCE",
+      "description": "Flush non-critical cache buffers and inspect memory pressure",
+      "risk_level": "LOW",
+      "requires_approval": false
+    },
+    {
+      "id": "APP-001",
+      "name": "Application Service Recovery",
+      "category": "APPLICATION",
+      "description": "Restart failing application service and run smoke verification",
+      "risk_level": "HIGH",
+      "requires_approval": true
+    },
+    {
+      "id": "STORAGE-001",
+      "name": "Disk Space Cleanup",
+      "category": "STORAGE",
+      "description": "Archive old logs and reclaim temporary disk space",
+      "risk_level": "MEDIUM",
+      "requires_approval": true
+    },
+    {
+      "id": "NET-001",
+      "name": "Network Connectivity Diagnostics",
+      "category": "NETWORK",
+      "description": "Verify DNS, gateway routing, and service port reachability",
+      "risk_level": "LOW",
+      "requires_approval": false
+    }
+  ]
+}

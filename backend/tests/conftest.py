@@ -6,8 +6,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-# Disable auto-seeding during unit tests so test assertions are deterministic
+# Disable auto-seeding and external service calls during unit tests so test assertions are deterministic
 os.environ["AUTO_SEED_DEMO_DATA"] = "false"
+os.environ["USE_MOCK_AI"] = "true"
+os.environ["USE_MOCK_EXECUTION"] = "true"
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402

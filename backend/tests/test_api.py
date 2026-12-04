@@ -228,3 +228,16 @@ def test_monitoring_and_invalid_requests(client):
 def test_websocket_connection(client):
     with client.websocket_connect("/ws/incidents") as websocket:
         websocket.send_text("ping")
+
+
+def test_ai_diagnostics_routes_registered_in_openapi(client):
+    openapi = client.get("/openapi.json").json()
+    paths = set(openapi.get("paths", {}).keys())
+    expected = {
+        "/api/ai/status",
+        "/api/ai/test/groq",
+        "/api/ai/test/gemini",
+        "/api/ai/test/failover",
+        "/api/ai/test/incident",
+    }
+    assert expected.issubset(paths)

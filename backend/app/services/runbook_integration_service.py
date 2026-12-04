@@ -83,6 +83,40 @@ PREDEFINED_RUNBOOKS: Dict[str, RunbookInfo] = {
             "Execute smoke test suite",
         ],
     ),
+    "STORAGE-001": RunbookInfo(
+        id="STORAGE-001",
+        name="Disk Space Cleanup",
+        category="STORAGE",
+        description="Archive old logs and reclaim temporary disk space.",
+        risk_level="MEDIUM",
+        requires_approval=True,
+        action_identifier="cleanup_disk_storage",
+        steps=[
+            "Identify largest log and temporary directories",
+            "Archive and compress rotated logs",
+            "Verify available disk space recovers above threshold",
+        ],
+    ),
+    "NET-001": RunbookInfo(
+        id="NET-001",
+        name="Network Connectivity Diagnostics",
+        category="NETWORK",
+        description="Verify DNS, gateway routing, and service port reachability.",
+        risk_level="LOW",
+        requires_approval=False,
+        action_identifier="diagnose_network_connectivity",
+        steps=[
+            "Check DNS resolution for upstream services",
+            "Verify gateway routing and interface link state",
+            "Probe target service ports",
+        ],
+    ),
+}
+
+# Aliases between ai-agent runbook IDs and backend predefined runbook IDs
+RUNBOOK_ID_ALIASES: Dict[str, str] = {
+    "SERVER-001": "SYS-001",
+    "MEMORY-001": "MEM-001",
 }
 
 
@@ -93,7 +127,9 @@ class RunbookIntegrationService:
         return list(PREDEFINED_RUNBOOKS.values())
 
     def get_runbook(self, runbook_id: str) -> Optional[RunbookInfo]:
-        return PREDEFINED_RUNBOOKS.get(runbook_id.upper())
+        normalized = runbook_id.strip().upper()
+        canonical = RUNBOOK_ID_ALIASES.get(normalized, normalized)
+        return PREDEFINED_RUNBOOKS.get(canonical)
 
     async def dispatch_execution(
         self,
