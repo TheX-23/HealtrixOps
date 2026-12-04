@@ -141,7 +141,7 @@ export function Overview() {
         {[
           {
             label: 'CPU Utilization',
-            value: metrics ? `${metrics.cpu_percent.toFixed(1)}%` : '—',
+            value: typeof metrics?.cpu_percent === 'number' ? `${metrics.cpu_percent.toFixed(1)}%` : '—',
             percent: metrics?.cpu_percent ?? 0,
             icon: Cpu,
             dataKey: 'cpu_percent' as const,
@@ -154,7 +154,7 @@ export function Overview() {
           },
           {
             label: 'Memory Usage',
-            value: metrics ? `${metrics.memory_percent.toFixed(1)}%` : '—',
+            value: typeof metrics?.memory_percent === 'number' ? `${metrics.memory_percent.toFixed(1)}%` : '—',
             percent: metrics?.memory_percent ?? 0,
             icon: MemoryStick,
             dataKey: 'memory_percent' as const,
@@ -167,7 +167,7 @@ export function Overview() {
           },
           {
             label: 'Disk Usage',
-            value: metrics ? `${metrics.disk_percent.toFixed(1)}%` : '—',
+            value: typeof metrics?.disk_percent === 'number' ? `${metrics.disk_percent.toFixed(1)}%` : '—',
             percent: metrics?.disk_percent ?? 0,
             icon: HardDrive,
             dataKey: 'disk_percent' as const,

@@ -7,6 +7,7 @@ import { Topbar } from './Topbar';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { useAppStore } from '@/store/useAppStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import { FloatingCopilot } from '@/components/chat/FloatingCopilot';
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -46,6 +47,7 @@ export function AppShell() {
         <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
           {authToken ? <Outlet /> : <AuthGate />}
         </main>
+        <FloatingCopilot />
       </div>
     </div>
   );

@@ -47,13 +47,19 @@ interface AppState {
 }
 
 const defaultApiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/incidents';
+const defaultWsUrl = import.meta.env.VITE_WS_URL || deriveWsUrl(defaultApiUrl);
+
+function deriveWsUrl(apiUrl: string): string {
+  return apiUrl.replace(/^http/, 'ws').replace(/\/+$/, '') + '/ws/incidents';
+}
 
 function sanitizePersistedApiUrl(url: unknown): string {
   if (typeof url !== 'string' || !url.trim() || url.includes('/api/ai/status')) {
     return defaultApiUrl;
   }
-  return url;
+  return /^https?:\/\/(localhost|127\.0\.0\.1):8001\/?$/i.test(url)
+    ? defaultApiUrl
+    : url;
 }
 
 export const useAppStore = create<AppState>()(
@@ -121,10 +127,15 @@ export const useAppStore = create<AppState>()(
       }),
       merge: (persistedState, currentState) => {
         const persisted = (persistedState as Partial<AppState> | undefined) ?? {};
+        const apiBaseUrl = sanitizePersistedApiUrl(persisted.apiBaseUrl);
+        const wsUrl = persisted.wsUrl;
         return {
           ...currentState,
           ...persisted,
-          apiBaseUrl: sanitizePersistedApiUrl(persisted.apiBaseUrl),
+          apiBaseUrl,
+          wsUrl: wsUrl && !/^ws:\/\/(localhost|127\.0\.0\.1):8001\/ws\/incidents\/?$/i.test(wsUrl)
+            ? wsUrl
+            : import.meta.env.VITE_WS_URL || deriveWsUrl(apiBaseUrl),
         };
       },
     }

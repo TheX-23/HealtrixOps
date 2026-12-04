@@ -52,7 +52,7 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
     retry: 1,
   });
 
-  const { data: aiStatusData, isError: aiError } = useQuery({
+  const { data: aiStatusData, isError: aiError, isPending: aiPending } = useQuery({
     queryKey: ['topbar-ai-status'],
     queryFn: monitoringApi.aiStatus,
     enabled: Boolean(authToken),
@@ -125,47 +125,55 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
           <span>{dbConnected ? 'DB Connected' : 'DB Offline'}</span>
         </div>
 
-        {/* AI Agent Status */}
-        <div
-          className={cn(
-            'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border',
-            !aiReachable
-              ? 'bg-[#FF4757]/10 text-[#FF4757] border-[#FF4757]/30'
-              : aiProviderVerified
-              ? 'bg-[#00E5A0]/10 text-[#00E5A0] border-[#00E5A0]/30'
-              : 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30'
-          )}
-          title={
-            !aiReachable
-              ? 'AI Agent (8001) Unreachable'
-              : `AI Agent (8001) Active — Primary: ${aiStatusData?.primary_provider} (verified: ${Boolean(aiStatusData?.api_verified?.groq)}), Fallback: ${aiStatusData?.fallback_provider} (verified: ${Boolean(aiStatusData?.api_verified?.gemini)})`
-          }
-        >
-          <Bot className="w-3 h-3" />
-          <span>
-            {!aiReachable ? 'AI Offline' : aiWorking ? 'AI Connected' : 'AI Degraded'}
-          </span>
-        </div>
+        {authToken && (
+          <>
+            {/* AI Agent Status */}
+            <div
+              className={cn(
+                'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border',
+                aiPending
+                  ? 'bg-[#94A3B8]/10 text-[#94A3B8] border-[#94A3B8]/30'
+                  : !aiReachable
+                  ? 'bg-[#FF4757]/10 text-[#FF4757] border-[#FF4757]/30'
+                  : aiProviderVerified
+                  ? 'bg-[#00E5A0]/10 text-[#00E5A0] border-[#00E5A0]/30'
+                  : 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30'
+              )}
+              title={
+                aiPending
+                  ? 'Checking AI agent status'
+                  : !aiReachable
+                  ? 'AI Agent (8001) Unreachable'
+                  : `AI Agent (8001) Active — Primary: ${aiStatusData?.primary_provider} (verified: ${Boolean(aiStatusData?.api_verified?.groq)}), Fallback: ${aiStatusData?.fallback_provider} (verified: ${Boolean(aiStatusData?.api_verified?.gemini)})`
+              }
+            >
+              <Bot className="w-3 h-3" />
+              <span>
+                {aiPending ? 'Checking AI' : !aiReachable ? 'AI Offline' : aiWorking ? 'AI Connected' : 'AI Degraded'}
+              </span>
+            </div>
 
-        {/* WebSocket Status */}
-        <div
-          className={cn(
-            'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border',
-            wsStatus === 'connected'
-              ? 'bg-[#00E5FF]/10 text-[#00E5FF] border-[#00E5FF]/30'
-              : wsStatus === 'connecting' || wsStatus === 'reconnecting'
-              ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30'
-              : 'bg-[#FF4757]/10 text-[#FF4757] border-[#FF4757]/30'
-          )}
-          title={`WebSocket: ${wsStatus}`}
-        >
-          {wsStatus === 'connected' ? (
-            <Wifi className="w-3 h-3" />
-          ) : (
-            <WifiOff className="w-3 h-3" />
-          )}
-          <span className="hidden sm:inline capitalize">{wsStatus}</span>
-        </div>
+            {/* WebSocket Status */}
+            <div
+              className={cn(
+                'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border',
+                wsStatus === 'connected'
+                  ? 'bg-[#00E5FF]/10 text-[#00E5FF] border-[#00E5FF]/30'
+                  : wsStatus === 'connecting' || wsStatus === 'reconnecting'
+                  ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30'
+                  : 'bg-[#FF4757]/10 text-[#FF4757] border-[#FF4757]/30'
+              )}
+              title={`WebSocket: ${wsStatus}`}
+            >
+              {wsStatus === 'connected' ? (
+                <Wifi className="w-3 h-3" />
+              ) : (
+                <WifiOff className="w-3 h-3" />
+              )}
+              <span className="hidden sm:inline capitalize">{wsStatus}</span>
+            </div>
+          </>
+        )}
 
         {/* Notifications */}
         <button
