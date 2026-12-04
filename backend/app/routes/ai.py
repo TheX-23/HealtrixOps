@@ -29,7 +29,8 @@ async def _forward_ai_request(
     headers = {"X-Admin-Token": x_admin_token} if x_admin_token else {}
 
     try:
-        async with httpx.AsyncClient(timeout=max(settings.AI_MODULE_TIMEOUT, 20.0)) as client:
+        proxy_timeout = max(settings.AI_MODULE_TIMEOUT * 3.0, 45.0)
+        async with httpx.AsyncClient(timeout=proxy_timeout) as client:
             response = await client.request(method, url, headers=headers)
             if response.status_code >= 400:
                 detail = response.json().get("detail", response.text) if response.text else "AI service error"

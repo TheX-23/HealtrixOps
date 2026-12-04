@@ -85,14 +85,21 @@ class DiagnosticsService:
         3. Verify orchestrator automatically routes to Gemini and returns a valid schema.
         """
         groq_live = self.test_provider("groq")
+        # Preserve real Groq verification state; the simulated failure below is synthetic.
+        prev_groq_verified = ai_orchestrator.api_verified.get("groq", False)
+        prev_last_failed = ai_orchestrator.last_failed_api_request
 
         start = time.perf_counter()
-        with patch.object(
-            groq_provider,
-            "analyze",
-            side_effect=RuntimeError("Simulated Groq failure for failover diagnostics"),
-        ):
-            failover_response = ai_orchestrator.analyze(SYNTHETIC_INCIDENT)
+        try:
+            with patch.object(
+                groq_provider,
+                "analyze",
+                side_effect=RuntimeError("Simulated Groq failure for failover diagnostics"),
+            ):
+                failover_response = ai_orchestrator.analyze(SYNTHETIC_INCIDENT)
+        finally:
+            ai_orchestrator.api_verified["groq"] = prev_groq_verified
+            ai_orchestrator.last_failed_api_request = prev_last_failed
         failover_latency_ms = max(1, int((time.perf_counter() - start) * 1000))
 
         # Validate schema explicitly

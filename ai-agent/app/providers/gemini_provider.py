@@ -20,7 +20,14 @@ class GeminiProvider:
         return bool(settings.GEMINI_API_KEY)
 
     def _client(self) -> genai.Client:
-        return genai.Client(api_key=settings.GEMINI_API_KEY)
+        timeout_ms = max(1000, int(settings.AI_TIMEOUT * 1000))
+        return genai.Client(
+            api_key=settings.GEMINI_API_KEY,
+            http_options=types.HttpOptions(
+                timeout=timeout_ms,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
 
     def ping(self) -> str:
         """Send a lightweight health check prompt directly to Gemini."""
