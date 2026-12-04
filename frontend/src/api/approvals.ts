@@ -14,7 +14,7 @@ export const approvalsApi = {
       risk_level: r.risk_level ? String(r.risk_level) : undefined,
       requested_by: r.requested_by ? String(r.requested_by) : undefined,
       actor: r.actor ? String(r.actor) : r.approved_by ? String(r.approved_by) : null,
-      comment: r.comment ? String(r.comment) : null,
+      comment: String(r.decision_comment ?? r.comment ?? "") || null,
       created_at: String(r.created_at ?? ''),
       decided_at: r.decided_at ? String(r.decided_at) : r.approved_at ? String(r.approved_at) : null,
     }));

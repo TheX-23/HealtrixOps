@@ -7,11 +7,13 @@ import { Topbar } from './Topbar';
 import { CommandPalette } from './CommandPalette';
 import { useAppStore } from '@/store/useAppStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import { AuthGate } from '@/components/auth/AuthGate';
 import { FloatingCopilot } from '@/components/chat/FloatingCopilot';
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const authToken = useAppStore((s) => s.authToken);
   const backendOnline = useAppStore((s) => s.backendOnline);
   const apiBaseUrl = useAppStore((s) => s.apiBaseUrl);
   const queryClient = useQueryClient();
@@ -61,10 +63,10 @@ export function AppShell() {
 
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
           <div className="max-w-[1600px] w-full mx-auto">
-            <Outlet />
+            {authToken ? <Outlet /> : <AuthGate />}
           </div>
         </main>
-        <FloatingCopilot />
+        {authToken && <FloatingCopilot />}
       </div>
     </div>
   );

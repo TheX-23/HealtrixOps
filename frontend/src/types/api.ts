@@ -116,7 +116,7 @@ export interface Execution {
   steps_completed?: unknown[];
   started_at?: string | null;
   completed_at?: string | null;
-  created_at: string;
+  created_at?: string;
 }
 
 export interface Approval {

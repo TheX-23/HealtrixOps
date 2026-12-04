@@ -7,13 +7,15 @@ import { approvalsApi } from '@/api/approvals';
 import { RiskBadge, StatusBadge } from '@/components/common/Badges';
 import { ConfirmDialog, EmptyState, ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
 import { formatTimestamp } from '@/utils/format';
+import { useAppStore } from '@/store/useAppStore';
 import type { Approval } from '@/types/api';
 
 export function Approvals() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [actor, setActor] = useState('admin');
+  const actor = useAppStore((state) => state.authActor) ?? 'admin';
+  const canDecide = useAppStore((state) => state.authRole) === 'admin';
   const [comment, setComment] = useState('Approved after risk review');
   const [decisionTarget, setDecisionTarget] = useState<{
     approval: Approval;
@@ -29,8 +31,8 @@ export function Approvals() {
   const decisionMutation = useMutation({
     mutationFn: ({ id, action }: { id: number; action: 'approve' | 'reject' }) =>
       action === 'approve'
-        ? approvalsApi.approve(id, { actor: actor.trim() || 'admin', comment: comment.trim() || 'Approved' })
-        : approvalsApi.reject(id, { actor: actor.trim() || 'admin', comment: comment.trim() || 'Rejected' }),
+        ? approvalsApi.approve(id, { actor: actor || 'admin', comment: comment.trim() || 'Approved' })
+        : approvalsApi.reject(id, { actor: actor || 'admin', comment: comment.trim() || 'Rejected' }),
     onSuccess: (_, vars) => {
       toast.success(`Approval #${vars.id} ${vars.action}d`);
       queryClient.invalidateQueries({ queryKey: ['approvals'] });
@@ -86,7 +88,8 @@ export function Approvals() {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <input
             value={actor}
-            onChange={(e) => setActor(e.target.value)}
+            readOnly
+            aria-label="Signed-in reviewer"
             placeholder="Actor (e.g., admin)"
             className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9] w-36"
           />
@@ -132,6 +135,7 @@ export function Approvals() {
 
               <div className="flex items-center gap-2 pt-2">
                 <button
+                  disabled={!canDecide}
                   onClick={() => setDecisionTarget({ approval: app, action: 'approve' })}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#00E5A0] hover:bg-[#00E5A0]/90 text-[#030B17] text-xs font-semibold cursor-pointer"
                 >
@@ -139,6 +143,7 @@ export function Approvals() {
                   Approve
                 </button>
                 <button
+                  disabled={!canDecide}
                   onClick={() => setDecisionTarget({ approval: app, action: 'reject' })}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF4757]/15 hover:bg-[#FF4757]/25 text-[#FF4757] border border-[#FF4757]/40 text-xs font-semibold cursor-pointer"
                 >
