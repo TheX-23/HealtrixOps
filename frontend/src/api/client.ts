@@ -14,15 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-function isLocalHostUrl(urlStr: string): boolean {
-  try {
-    const parsed = new URL(urlStr);
-    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-  } catch {
-    return true;
-  }
-}
-
 export const apiClient = axios.create({
   timeout: 12000,
   headers: {
@@ -31,18 +22,8 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const { apiBaseUrl, authToken } = useAppStore.getState();
-  const baseUrl = apiBaseUrl.replace(/\/+$/, '');
-  if (!isLocalHostUrl(baseUrl) && !baseUrl.startsWith('https://')) {
-    return Promise.reject(
-      new ApiError('HTTPS is required for non-local backend API connections.', 0)
-    );
-  }
+  const baseUrl = useAppStore.getState().apiBaseUrl.replace(/\/+$/, '');
   config.baseURL = baseUrl;
-
-  if (authToken && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${authToken}`;
-  }
   return config;
 });
 
@@ -66,13 +47,6 @@ apiClient.interceptors.response.use(
       (typeof payload?.detail === 'string' ? payload.detail : null) ||
       error.message ||
       `Request failed with status ${status}`;
-
-    const requestUrl = error.config?.url || '';
-    if (status === 401 && !requestUrl.includes('/api/auth/login')) {
-      useAppStore
-        .getState()
-        .clearAuthSession('Authentication required or token rejected. Please sign in.');
-    }
 
     return Promise.reject(new ApiError(msg, status, payload?.data ?? payload?.detail));
   }

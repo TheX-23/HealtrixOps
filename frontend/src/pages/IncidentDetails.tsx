@@ -9,14 +9,12 @@ import { ticketsApi } from '@/api/tickets';
 import { runbooksApi } from '@/api/runbooks';
 import { SeverityBadge, StatusBadge, RiskBadge } from '@/components/common/Badges';
 import { ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
-import { useAppStore } from '@/store/useAppStore';
 import { formatTimestamp, safeStringify } from '@/utils/format';
 
 export function IncidentDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const authRole = useAppStore((s) => s.authRole);
   const [newStatus, setNewStatus] = useState('');
 
   const {
@@ -33,7 +31,7 @@ export function IncidentDetails() {
   const { data: auditLogs } = useQuery({
     queryKey: ['incident-audit', id],
     queryFn: () => incidentsApi.auditLogs(id!),
-    enabled: Boolean(id) && authRole === 'admin',
+    enabled: Boolean(id),
   });
 
   const { data: executions } = useQuery({
@@ -97,15 +95,9 @@ export function IncidentDetails() {
           >
             <option value="DETECTED">DETECTED</option>
             <option value="ANALYZING">ANALYZING</option>
-            <option value="DIAGNOSED">DIAGNOSED</option>
-            <option value="AWAITING_APPROVAL">AWAITING APPROVAL</option>
+            <option value="PENDING_APPROVAL">PENDING APPROVAL</option>
             <option value="EXECUTING">EXECUTING</option>
-            <option value="AWAITING_VERIFICATION" disabled>
-              AWAITING VERIFICATION
-            </option>
-            <option value="RESOLVED" disabled>
-              RESOLVED (Requires Verification)
-            </option>
+            <option value="RESOLVED">RESOLVED</option>
             <option value="FAILED">FAILED</option>
           </select>
 

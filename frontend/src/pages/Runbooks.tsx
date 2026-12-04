@@ -103,12 +103,7 @@ export function Runbooks() {
                       <BookOpen className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="font-mono text-xs font-bold text-[#00E5FF]">
-                        {rb.id}{' '}
-                        {typeof rb.version === 'string' && (
-                          <span className="text-[10px] font-normal text-[#94A3B8]">v{rb.version}</span>
-                        )}
-                      </div>
+                      <div className="font-mono text-xs font-bold text-[#00E5FF]">{rb.id}</div>
                       <h3 className="text-sm font-semibold text-[#F1F5F9]">{rb.name}</h3>
                     </div>
                   </div>
@@ -129,12 +124,6 @@ export function Runbooks() {
                     </ol>
                   </div>
                 )}
-                {Boolean(rb.verification && typeof rb.verification === 'object') && (
-                  <div className="p-2.5 rounded-xl bg-[#06101E] border border-[#1B3045] text-[11px] text-[#94A3B8]">
-                    <span className="text-[#00E5A0] font-semibold">Verification: </span>
-                    {String((rb.verification as Record<string, unknown>).expected_condition || '')}
-                  </div>
-                )}
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-[#1B3045]">
@@ -144,7 +133,7 @@ export function Runbooks() {
                 </span>
                 <button
                   onClick={() => setConfirmRunbook(rb)}
-                  disabled={!targetIncidentId || rb.enabled === false}
+                  disabled={!targetIncidentId}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#00E5FF] hover:bg-[#00E5FF]/90 disabled:opacity-40 text-[#030B17] text-xs font-semibold cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />

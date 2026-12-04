@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { BrainCircuit, FileText, ShieldCheck } from 'lucide-react';
+import { BrainCircuit, CheckCircle2, FileText, ShieldCheck } from 'lucide-react';
 import { incidentsApi } from '@/api/incidents';
 import { RiskBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
 import { EmptyState, LoadingSkeleton } from '@/components/common/StateViews';
@@ -32,8 +33,54 @@ export function AIDiagnosis() {
     );
   }
 
+  const stages = [
+    'Detect',
+    'Analyse',
+    'Diagnose',
+    'Select Runbook',
+    'Security Validation',
+    'Execute',
+    'Verify',
+    'Resolve',
+  ];
+  const s = (activeIncident?.status || '').toUpperCase();
+  const stageIdx =
+    s === 'RESOLVED' ? 7 : s === 'EXECUTING' ? 5 : s === 'PENDING_APPROVAL' ? 4 : s === 'ANALYZING' ? 1 : 0;
+
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="space-y-6"
+    >
+      {/* 8-Stage Autonomous Investigation Pipeline */}
+      <div className="glass-card rounded-2xl p-4">
+        <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-3">
+          Autonomous Investigation Lifecycle
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+          {stages.map((label, idx) => {
+            const done = idx < stageIdx;
+            const current = idx === stageIdx;
+            return (
+              <div
+                key={label}
+                className={`px-2.5 py-2 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 ${
+                  current
+                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/50 text-[#F59E0B]'
+                    : done
+                    ? 'bg-[#10B981]/10 border-[#10B981]/40 text-[#10B981]'
+                    : 'bg-[#0B0F12] border-[#252D32] text-[#64748B]'
+                }`}
+              >
+                {done ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <span className="font-mono">{idx + 1}.</span>}
+                <span className="truncate">{label}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <div className="ai-panel-glow rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 flex items-center justify-center text-[#C026D3]">
@@ -146,6 +193,6 @@ export function AIDiagnosis() {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

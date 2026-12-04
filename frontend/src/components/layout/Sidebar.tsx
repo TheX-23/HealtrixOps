@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import {
   LayoutDashboard,
@@ -14,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Sparkles,
 } from 'lucide-react';
 import { analyticsApi } from '@/api/analytics';
 import { monitoringApi } from '@/api/monitoring';
@@ -25,6 +27,7 @@ const NAV_ITEMS = [
   { to: '/incidents', label: 'Incidents', icon: AlertOctagon, badgeKey: 'incidents' as const },
   { to: '/monitoring', label: 'Monitoring', icon: Activity },
   { to: '/ai-diagnosis', label: 'AI Diagnosis', icon: BrainCircuit },
+  { to: '/copilot', label: 'AI Copilot', icon: Sparkles },
   { to: '/runbooks', label: 'Runbooks', icon: BookOpen },
   { to: '/executions', label: 'Executions', icon: PlayCircle },
   { to: '/approvals', label: 'Approvals', icon: ShieldCheck, badgeKey: 'approvals' as const },
@@ -78,7 +81,7 @@ export function Sidebar({
         )}
       >
         {/* Brand */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-[#1B3045]">
+        <div className="h-14 shrink-0 px-4 flex items-center justify-between border-b border-slate-800/80">
           <div className="flex items-center gap-3 overflow-hidden">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#00E5FF] via-[#0EA5E9] to-[#8B5CF6] p-[1px] shrink-0 shadow-[0_0_16px_rgba(0,229,255,0.25)]">
               <div className="w-full h-full rounded-[11px] bg-[#06101E] flex items-center justify-center">
@@ -87,11 +90,14 @@ export function Sidebar({
             </div>
             {!collapsed && (
               <div className="truncate">
-                <div className="text-sm font-bold tracking-tight text-[#F1F5F9]">
-                  Healtrix<span className="text-[#00E5FF]">Ops</span>
+                <div className="text-[13px] font-display font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+                  HealtrixOps{' '}
+                  <span className="bg-gradient-to-r from-[#F59E0B] to-[#22D3EE] bg-clip-text text-transparent">
+                    AI
+                  </span>
                 </div>
-                <div className="text-[10px] text-[#94A3B8] uppercase tracking-wider">
-                  AI Command Center
+                <div className="text-[10px] text-[#22D3EE] tracking-wide">
+                  Detect. Diagnose. Heal.
                 </div>
               </div>
             )}
@@ -124,28 +130,39 @@ export function Sidebar({
                 onClick={onCloseMobile}
                 className={({ isActive }) =>
                   cn(
-                    'group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all',
+                    'relative group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors',
                     isActive
-                      ? 'bg-[#00E5FF]/10 text-[#00E5FF] border border-[#00E5FF]/30 shadow-[0_0_15px_-5px_rgba(0,229,255,0.3)]'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#0A1929]/70 border border-transparent'
+                      ? 'text-[#F8FAFC]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#111827]/70'
                   )
                 }
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </div>
-                {!collapsed && badgeCount > 0 && (
-                  <span
-                    className={cn(
-                      'px-1.5 py-0.5 text-[10px] font-semibold rounded-md',
-                      item.badgeKey === 'approvals'
-                        ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
-                        : 'bg-[#FF4757]/20 text-[#FF4757]'
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeNavIndicator"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 rounded-xl bg-[#8B5CF6]/15 border border-[#8B5CF6]/40 shadow-[0_0_16px_-4px_rgba(139,92,246,0.35)]"
+                      />
                     )}
-                  >
-                    {badgeCount}
-                  </span>
+                    <div className="relative z-10 flex items-center gap-3 min-w-0">
+                      <Icon className={cn('w-4 h-4 shrink-0', isActive && 'text-[#22D3EE]')} />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </div>
+                    {!collapsed && badgeCount > 0 && (
+                      <span
+                        className={cn(
+                          'relative z-10 px-1.5 py-0.5 text-[10px] font-semibold rounded-md',
+                          item.badgeKey === 'approvals'
+                            ? 'bg-[#F59E0B]/20 text-[#F59E0B]'
+                            : 'bg-[#F43F5E]/20 text-[#F43F5E]'
+                        )}
+                      >
+                        {badgeCount}
+                      </span>
+                    )}
+                  </>
                 )}
               </NavLink>
             );

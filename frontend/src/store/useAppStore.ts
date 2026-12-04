@@ -16,12 +16,9 @@ interface AppState {
   notificationsEnabled: boolean;
   reducedMotion: boolean;
   sidebarCollapsed: boolean;
+  demoMode: boolean;
 
   // Live runtime state (non-persisted)
-  authToken: string | null;
-  authActor: string | null;
-  authRole: string | null;
-  authError: string | null;
   wsStatus: WsConnectionStatus;
   backendOnline: boolean;
   globalSearch: string;
@@ -29,8 +26,6 @@ interface AppState {
   metricHistory: MetricSample[];
 
   // Actions
-  setAuthSession: (token: string, actor: string, role: string) => void;
-  clearAuthSession: (reason?: string) => void;
   setApiBaseUrl: (url: string) => void;
   setWsUrl: (url: string) => void;
   setPollingIntervalMs: (ms: number) => void;
@@ -38,6 +33,7 @@ interface AppState {
   setReducedMotion: (reduced: boolean) => void;
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
+  toggleDemoMode: () => void;
   setWsStatus: (status: WsConnectionStatus) => void;
   setBackendOnline: (online: boolean) => void;
   setGlobalSearch: (q: string) => void;
@@ -47,45 +43,25 @@ interface AppState {
 }
 
 const defaultApiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/incidents';
-
-function sanitizePersistedApiUrl(url: unknown): string {
-  if (typeof url !== 'string' || !url.trim() || url.includes('/api/ai/status')) {
-    return defaultApiUrl;
-  }
-  return url;
-}
+const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8001/ws/incidents';
 
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
       apiBaseUrl: defaultApiUrl,
       wsUrl: defaultWsUrl,
-      pollingIntervalMs: 5000,
+      pollingIntervalMs: 2000,
       notificationsEnabled: true,
       reducedMotion: false,
       sidebarCollapsed: false,
+      demoMode: false,
 
-      authToken: null,
-      authActor: null,
-      authRole: null,
-      authError: null,
       wsStatus: 'disconnected',
       backendOnline: true,
       globalSearch: '',
       activityFeed: [],
       metricHistory: [],
 
-      setAuthSession: (authToken, authActor, authRole) =>
-        set({ authToken, authActor, authRole, authError: null }),
-      clearAuthSession: (reason) =>
-        set({
-          authToken: null,
-          authActor: null,
-          authRole: null,
-          authError: reason ?? null,
-          wsStatus: 'disconnected',
-        }),
       setApiBaseUrl: (apiBaseUrl) => set({ apiBaseUrl }),
       setWsUrl: (wsUrl) => set({ wsUrl }),
       setPollingIntervalMs: (pollingIntervalMs) => set({ pollingIntervalMs }),
@@ -93,6 +69,7 @@ export const useAppStore = create<AppState>()(
       setReducedMotion: (reducedMotion) => set({ reducedMotion }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+      toggleDemoMode: () => set((s) => ({ demoMode: !s.demoMode, sidebarCollapsed: !s.demoMode })),
       setWsStatus: (wsStatus) => set({ wsStatus }),
       setBackendOnline: (backendOnline) => set({ backendOnline }),
       setGlobalSearch: (globalSearch) => set({ globalSearch }),
@@ -119,14 +96,6 @@ export const useAppStore = create<AppState>()(
         reducedMotion: state.reducedMotion,
         sidebarCollapsed: state.sidebarCollapsed,
       }),
-      merge: (persistedState, currentState) => {
-        const persisted = (persistedState as Partial<AppState> | undefined) ?? {};
-        return {
-          ...currentState,
-          ...persisted,
-          apiBaseUrl: sanitizePersistedApiUrl(persisted.apiBaseUrl),
-        };
-      },
     }
   )
 );

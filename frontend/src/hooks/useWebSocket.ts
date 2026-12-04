@@ -17,61 +17,23 @@ const EVENT_LABELS: Record<string, string> = {
   incident_resolved: 'Incident resolved',
 };
 
-function isAllowedWsUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.searchParams.has('token') || parsed.searchParams.has('api_key')) {
-      return false;
-    }
-    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-    if (!isLocal && parsed.protocol !== 'wss:') {
-      return false;
-    }
-    return parsed.protocol === 'ws:' || parsed.protocol === 'wss:';
-  } catch {
-    return false;
-  }
-}
-
 export function useWebSocket() {
   const queryClient = useQueryClient();
   const wsUrl = useAppStore((s) => s.wsUrl);
-  const authToken = useAppStore((s) => s.authToken);
   const notificationsEnabled = useAppStore((s) => s.notificationsEnabled);
   const setWsStatus = useAppStore((s) => s.setWsStatus);
   const pushActivity = useAppStore((s) => s.pushActivity);
-  const clearAuthSession = useAppStore((s) => s.clearAuthSession);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const attemptRef = useRef(0);
   const unmountedRef = useRef(false);
-  const authenticatedRef = useRef(false);
-  const authRejectedRef = useRef(false);
 
   useEffect(() => {
     unmountedRef.current = false;
-    authenticatedRef.current = false;
-    authRejectedRef.current = false;
-    attemptRef.current = 0;
-
-    if (!authToken || !isAllowedWsUrl(wsUrl)) {
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
-      }
-      setWsStatus('disconnected');
-      return;
-    }
 
     const connect = () => {
-      if (unmountedRef.current || authRejectedRef.current) return;
-      const currentToken = useAppStore.getState().authToken;
-      if (!currentToken) {
-        setWsStatus('disconnected');
-        return;
-      }
-
+      if (unmountedRef.current) return;
       if (
         wsRef.current &&
         (wsRef.current.readyState === WebSocket.OPEN ||
@@ -80,7 +42,6 @@ export function useWebSocket() {
         return;
       }
 
-      authenticatedRef.current = false;
       setWsStatus(attemptRef.current > 0 ? 'reconnecting' : 'connecting');
 
       try {
@@ -92,27 +53,14 @@ export function useWebSocket() {
             ws.close();
             return;
           }
-          // Authenticate immediately via first-message handshake (never in URL)
-          ws.send(JSON.stringify({ type: 'auth', token: currentToken }));
+          attemptRef.current = 0;
+          setWsStatus('connected');
         };
 
         ws.onmessage = (evt) => {
           try {
             const parsed = JSON.parse(evt.data) as WsMessage;
             if (!parsed || typeof parsed.event !== 'string') return;
-
-            if (!authenticatedRef.current) {
-              if (parsed.event === 'auth_ok') {
-                authenticatedRef.current = true;
-                attemptRef.current = 0;
-                setWsStatus('connected');
-              } else if (parsed.event === 'auth_error') {
-                authRejectedRef.current = true;
-                ws.close(1008);
-                clearAuthSession('WebSocket authentication rejected. Please sign in again.');
-              }
-              return;
-            }
 
             const eventName = parsed.event;
             const data = parsed.data && typeof parsed.data === 'object' ? parsed.data : {};
@@ -124,6 +72,7 @@ export function useWebSocket() {
               timestamp: new Date().toISOString(),
             });
 
+            // Invalidate relevant React Query caches
             queryClient.invalidateQueries({ queryKey: ['incidents'] });
             queryClient.invalidateQueries({ queryKey: ['analytics'] });
             if (eventName.includes('approval')) {
@@ -154,32 +103,19 @@ export function useWebSocket() {
         };
 
         ws.onerror = () => {
-          // onclose handles backoff or stop
+          // onclose will handle reconnection
         };
 
-        ws.onclose = (evt) => {
+        ws.onclose = () => {
           wsRef.current = null;
-          authenticatedRef.current = false;
+          if (unmountedRef.current) return;
           setWsStatus('disconnected');
-
-          if (
-            unmountedRef.current ||
-            authRejectedRef.current ||
-            evt.code === 1008 ||
-            !useAppStore.getState().authToken
-          ) {
-            return;
-          }
-
           const delay = Math.min(30000, 1000 * Math.pow(2, attemptRef.current));
           attemptRef.current += 1;
           reconnectTimerRef.current = window.setTimeout(connect, delay);
         };
       } catch {
         setWsStatus('disconnected');
-        if (authRejectedRef.current || !useAppStore.getState().authToken) {
-          return;
-        }
         const delay = Math.min(30000, 1000 * Math.pow(2, attemptRef.current));
         attemptRef.current += 1;
         reconnectTimerRef.current = window.setTimeout(connect, delay);
@@ -190,7 +126,6 @@ export function useWebSocket() {
 
     return () => {
       unmountedRef.current = true;
-      authenticatedRef.current = false;
       if (reconnectTimerRef.current !== null) {
         clearTimeout(reconnectTimerRef.current);
       }
@@ -199,5 +134,5 @@ export function useWebSocket() {
         wsRef.current = null;
       }
     };
-  }, [wsUrl, authToken, notificationsEnabled, queryClient, setWsStatus, pushActivity, clearAuthSession]);
+  }, [wsUrl, notificationsEnabled, queryClient, setWsStatus, pushActivity]);
 }
