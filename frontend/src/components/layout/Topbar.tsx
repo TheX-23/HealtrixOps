@@ -98,7 +98,7 @@ export function Topbar({
           title={backendOnline ? 'Backend API Connected' : 'Backend API Unreachable'}
         >
           <Server className="w-3 h-3" />
-          <span>{backendOnline ? 'API Online' : 'API Offline'}</span>
+          <span>{backendOnline ? 'LIVE' : 'OFFLINE'}</span>
         </div>
 
         {/* WebSocket Status */}

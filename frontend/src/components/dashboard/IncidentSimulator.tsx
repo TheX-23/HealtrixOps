@@ -11,9 +11,9 @@ interface Scenario {
   title: string;
   description: string;
   source: string;
-  event_type: string;
   severity: SeverityLevel;
-  message: string;
+  logs: string;
+  metrics: Record<string, unknown>;
   icon: typeof ServerCrash;
   color: string;
 }
@@ -22,33 +22,33 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'server_down',
     title: 'Server Failure',
-    description: 'Simulates an unresponsive application server health check.',
+    description: 'HTTP 503: prod-web-01 health probe failed 3 consecutive times.',
     source: 'prod-web-01',
-    event_type: 'server_down',
     severity: 'CRITICAL',
-    message: 'HTTP 503: prod-web-01 health probe failed 3 consecutive times',
+    logs: '2026-12-05T02:40:00Z ERROR nginx[1042]: upstream connection refused on 127.0.0.1:8081',
+    metrics: { http_status: 503, health_check_failures: 3 },
     icon: ServerCrash,
     color: '#F43F5E',
   },
   {
     id: 'high_cpu',
     title: 'High CPU Usage',
-    description: 'Simulates runaway worker process exhausting CPU cores.',
+    description: 'CPU utilization sustained at 96.4% for over 120 seconds on worker-node-02.',
     source: 'worker-node-02',
-    event_type: 'high_cpu',
     severity: 'HIGH',
-    message: 'CPU utilization sustained at 96.4% for over 120 seconds',
+    logs: '2026-12-05T02:40:00Z WARN monitor: cpu_usage_percent=96.4 threshold=85.0',
+    metrics: { cpu_usage_percent: 96.4, load_avg: 7.82 },
     icon: Cpu,
     color: '#F59E0B',
   },
   {
     id: 'db_failure',
     title: 'Database Failure',
-    description: 'Simulates connection pool exhaustion and lock contention.',
+    description: 'Database connection pool exhausted: max_connections reached on postgres-primary.',
     source: 'postgres-primary',
-    event_type: 'database_failure',
     severity: 'CRITICAL',
-    message: 'Database connection pool exhausted: max_connections reached',
+    logs: '2026-12-05T02:40:00Z FATAL postgres: remaining connection slots are reserved',
+    metrics: { active_connections: 100, max_connections: 100 },
     icon: Database,
     color: '#8B5CF6',
   },
@@ -61,10 +61,12 @@ export function IncidentSimulator() {
   const triggerMutation = useMutation({
     mutationFn: (s: Scenario) =>
       monitoringApi.sendEvent({
+        title: s.title,
+        description: s.description,
         source: s.source,
-        event_type: s.event_type,
         severity: s.severity,
-        message: s.message,
+        logs: s.logs,
+        metrics: s.metrics,
       }),
     onSuccess: (_, s) => {
       toast.success(`Simulated "${s.title}" — AI triage triggered`);

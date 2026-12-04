@@ -50,7 +50,7 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       apiBaseUrl: defaultApiUrl,
       wsUrl: defaultWsUrl,
-      pollingIntervalMs: 5000,
+      pollingIntervalMs: 2000,
       notificationsEnabled: true,
       reducedMotion: false,
       sidebarCollapsed: false,

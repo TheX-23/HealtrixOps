@@ -19,9 +19,9 @@ export function Monitoring() {
   const pushMetricSample = useAppStore((s) => s.pushMetricSample);
 
   const [source, setSource] = useState('prod-web-01');
-  const [eventType, setEventType] = useState('cpu_spike');
+  const [title, setTitle] = useState('High CPU Utilization Alert');
   const [severity, setSeverity] = useState<SeverityLevel>('HIGH');
-  const [message, setMessage] = useState('CPU utilization exceeded 90% threshold');
+  const [description, setDescription] = useState('CPU utilization exceeded 90% threshold');
 
   const { data: metrics, dataUpdatedAt } = useQuery({
     queryKey: ['monitoring', 'metrics'],
@@ -52,10 +52,10 @@ export function Monitoring() {
   const handleSendEvent = (e: React.FormEvent) => {
     e.preventDefault();
     eventMutation.mutate({
+      title,
+      description,
       source,
-      event_type: eventType,
       severity,
-      message,
       metrics: metrics
         ? { cpu_percent: metrics.cpu_percent, memory_percent: metrics.memory_percent }
         : undefined,
@@ -188,10 +188,10 @@ export function Monitoring() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[#94A3B8] mb-1">Event Type</label>
+                <label className="block text-[#94A3B8] mb-1">Title</label>
                 <input
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9]"
                   required
                 />
@@ -211,10 +211,10 @@ export function Monitoring() {
               </div>
             </div>
             <div>
-              <label className="block text-[#94A3B8] mb-1">Message</label>
+              <label className="block text-[#94A3B8] mb-1">Description</label>
               <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
                 rows={3}
                 className="w-full px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9]"
                 required

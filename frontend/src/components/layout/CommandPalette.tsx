@@ -8,7 +8,7 @@ const COMMANDS = [
   { label: 'Incident Center', path: '/incidents' },
   { label: 'Live Monitoring', path: '/monitoring' },
   { label: 'AI Investigation', path: '/ai-diagnosis' },
-  { label: 'Healtrix AI Copilot', path: '/copilot' },
+  { label: 'HealtrixOps AI Copilot', path: '/copilot' },
   { label: 'Automated Runbooks', path: '/runbooks' },
   { label: 'Runbook Executions', path: '/executions' },
   { label: 'Security & Approvals', path: '/approvals' },

@@ -80,10 +80,11 @@ export interface SystemMetrics {
 }
 
 export interface MonitoringEventPayload {
+  title: string;
+  description: string;
   source: string;
-  event_type: string;
   severity: SeverityLevel;
-  message: string;
+  logs?: string;
   metrics?: Record<string, unknown>;
 }
 

@@ -90,8 +90,11 @@ export function Sidebar({
             </div>
             {!collapsed && (
               <div className="truncate">
-                <div className="text-sm font-display font-bold tracking-tight text-[#F8FAFC]">
-                  HEALTRIX <span className="text-[#8B5CF6]">AI</span>
+                <div className="text-[13px] font-display font-bold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+                  HealtrixOps{' '}
+                  <span className="bg-gradient-to-r from-[#F59E0B] to-[#22D3EE] bg-clip-text text-transparent">
+                    AI
+                  </span>
                 </div>
                 <div className="text-[10px] text-[#22D3EE] tracking-wide">
                   Detect. Diagnose. Heal.
