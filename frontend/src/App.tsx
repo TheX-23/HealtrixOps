@@ -8,6 +8,7 @@ import { Incidents } from '@/pages/Incidents';
 import { IncidentDetails } from '@/pages/IncidentDetails';
 import { Monitoring } from '@/pages/Monitoring';
 import { AIDiagnosis } from '@/pages/AIDiagnosis';
+import { AICopilot } from '@/pages/AICopilot';
 import { Runbooks } from '@/pages/Runbooks';
 import { Executions } from '@/pages/Executions';
 import { Approvals } from '@/pages/Approvals';
@@ -37,6 +38,7 @@ export function App() {
               <Route path="/incidents/:id" element={<IncidentDetails />} />
               <Route path="/monitoring" element={<Monitoring />} />
               <Route path="/ai-diagnosis" element={<AIDiagnosis />} />
+              <Route path="/copilot" element={<AICopilot />} />
               <Route path="/runbooks" element={<Runbooks />} />
               <Route path="/executions" element={<Executions />} />
               <Route path="/approvals" element={<Approvals />} />

@@ -101,21 +101,21 @@ export function Monitoring() {
             <span>CPU</span>
             <Cpu className="w-4 h-4 text-[#00E5FF]" />
           </div>
-          <div className="text-2xl font-bold mt-2">{metrics ? `${metrics.cpu_percent.toFixed(1)}%` : '—'}</div>
+          <div className="text-2xl font-bold mt-2">{typeof metrics?.cpu_percent === 'number' ? `${metrics.cpu_percent.toFixed(1)}%` : '—'}</div>
         </div>
         <div className="glass-card rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-[#94A3B8]">
             <span>Memory</span>
             <MemoryStick className="w-4 h-4 text-[#8B5CF6]" />
           </div>
-          <div className="text-2xl font-bold mt-2">{metrics ? `${metrics.memory_percent.toFixed(1)}%` : '—'}</div>
+          <div className="text-2xl font-bold mt-2">{typeof metrics?.memory_percent === 'number' ? `${metrics.memory_percent.toFixed(1)}%` : '—'}</div>
         </div>
         <div className="glass-card rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-[#94A3B8]">
             <span>Disk</span>
             <HardDrive className="w-4 h-4 text-[#00E5A0]" />
           </div>
-          <div className="text-2xl font-bold mt-2">{metrics ? `${metrics.disk_percent.toFixed(1)}%` : '—'}</div>
+          <div className="text-2xl font-bold mt-2">{typeof metrics?.disk_percent === 'number' ? `${metrics.disk_percent.toFixed(1)}%` : '—'}</div>
         </div>
         <div className="glass-card rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-[#94A3B8]">

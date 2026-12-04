@@ -41,7 +41,7 @@ interface AppState {
 }
 
 const defaultApiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/incidents';
+const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8001/ws/incidents';
 
 export const useAppStore = create<AppState>()(
   persist(

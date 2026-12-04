@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Sparkles,
 } from 'lucide-react';
 import { analyticsApi } from '@/api/analytics';
 import { monitoringApi } from '@/api/monitoring';
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { to: '/incidents', label: 'Incidents', icon: AlertOctagon, badgeKey: 'incidents' as const },
   { to: '/monitoring', label: 'Monitoring', icon: Activity },
   { to: '/ai-diagnosis', label: 'AI Diagnosis', icon: BrainCircuit },
+  { to: '/copilot', label: 'AI Copilot', icon: Sparkles },
   { to: '/runbooks', label: 'Runbooks', icon: BookOpen },
   { to: '/executions', label: 'Executions', icon: PlayCircle },
   { to: '/approvals', label: 'Approvals', icon: ShieldCheck, badgeKey: 'approvals' as const },
