@@ -6,11 +6,10 @@ import { executionsApi } from '@/api/executions';
 import { StatusBadge } from '@/components/common/Badges';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
 import { formatTimestamp } from '@/utils/format';
-import type { Execution } from '@/types/api';
 
 export function Executions() {
   const navigate = useNavigate();
-  const [selected, setSelected] = useState<Execution | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const { data: executions, isLoading, error, refetch } = useQuery({
     queryKey: ['executions'],
@@ -29,7 +28,7 @@ export function Executions() {
     );
   }
 
-  const active = selected || executions[0];
+  const active = executions.find((execution) => execution.id === selectedId) ?? executions[0];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -42,14 +41,14 @@ export function Executions() {
                 <th className="py-3 px-4">Incident</th>
                 <th className="py-3 px-4">Runbook</th>
                 <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Created</th>
+                <th className="py-3 px-4">Started</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1B3045]/60 text-xs">
               {executions.map((ex) => (
                 <tr
                   key={ex.id}
-                  onClick={() => setSelected(ex)}
+                  onClick={() => setSelectedId(ex.id)}
                   className={`cursor-pointer transition-colors ${
                     active?.id === ex.id ? 'bg-[#00E5FF]/10' : 'hover:bg-[#06101E]/70'
                   }`}
@@ -68,7 +67,7 @@ export function Executions() {
                   <td className="py-3 px-4">
                     <StatusBadge status={ex.status} />
                   </td>
-                  <td className="py-3 px-4 text-[#94A3B8]">{formatTimestamp(ex.created_at)}</td>
+                  <td className="py-3 px-4 text-[#94A3B8]">{formatTimestamp(ex.started_at ?? ex.created_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -90,6 +89,17 @@ export function Executions() {
           <div className="flex justify-between text-[#94A3B8]">
             <span>Runbook</span>
             <span className="font-mono text-[#00E5FF]">{active.runbook_id}</span>
+          </div>
+          <div className="flex justify-between text-[#94A3B8]">
+            <span>Verification</span>
+            <StatusBadge status={active.verification_status ?? 'UNKNOWN'} />
+          </div>
+          <div className="flex justify-between text-[#94A3B8]">
+            <span>Execution mode</span>
+            <span>{active.is_seeded ? 'Seeded record' : ({
+              mock: 'Simulation',
+              isolated_demo: 'Isolated demo',
+            } as Record<string, string>)[active.execution_mode ?? ''] ?? active.execution_mode ?? 'Unknown'}</span>
           </div>
           <div className="flex justify-between text-[#94A3B8]">
             <span>Requested By</span>

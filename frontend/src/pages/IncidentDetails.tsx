@@ -36,6 +36,12 @@ export function IncidentDetails() {
     enabled: Boolean(id) && authRole === 'admin',
   });
 
+  const { data: recommendedRunbook } = useQuery({
+    queryKey: ['runbook', incident?.recommended_runbook_id],
+    queryFn: () => runbooksApi.get(incident!.recommended_runbook_id!),
+    enabled: Boolean(incident?.recommended_runbook_id),
+  });
+
   const { data: executions } = useQuery({
     queryKey: ['executions'],
     queryFn: executionsApi.list,
@@ -136,12 +142,16 @@ export function IncidentDetails() {
               <span className="font-mono text-sm text-[#00E5FF]">#{incident.id}</span>
               <SeverityBadge severity={incident.severity} />
               <StatusBadge status={incident.status} />
+              {Boolean(incident.is_seeded) && <span className="text-xs">Seeded record</span>}
             </div>
             <h2 className="text-xl font-bold text-[#F1F5F9] mt-2">{incident.title}</h2>
             <p className="text-sm text-[#94A3B8] mt-1">{incident.description}</p>
           </div>
           <div className="text-xs text-[#94A3B8] space-y-1 text-right">
             <div>Source: <span className="text-[#F1F5F9]">{incident.source}</span></div>
+            <div>Original severity {incident.original_severity ?? 'Unavailable'}</div>
+            <div>AI severity {incident.ai_severity ?? 'Unavailable'}</div>
+            <div>Effective severity {incident.effective_severity ?? incident.severity}</div>
             <div>Category: <span className="text-[#F1F5F9]">{incident.category || '—'}</span></div>
             <div>Created: <span className="text-[#F1F5F9]">{formatTimestamp(incident.created_at)}</span></div>
           </div>
@@ -156,11 +166,14 @@ export function IncidentDetails() {
               <BrainCircuit className="w-5 h-5 text-[#C026D3]" />
               <h3 className="text-sm font-semibold text-[#F1F5F9]">AI Root Cause & Remediation</h3>
             </div>
-            <RiskBadge risk={incident.risk_level} />
+            <RiskBadge risk={recommendedRunbook?.risk_level ?? incident.risk_level} />
           </div>
           <div className="space-y-2.5 text-xs">
             <div className="p-3 rounded-xl bg-[#06101E]/80 border border-[#1B3045]">
               <div className="text-[#94A3B8] text-[11px]">Root Cause</div>
+              <div className="text-[#94A3B8] mt-1">
+                {[incident.analysis_provider, incident.analysis_model, incident.analysis_confidence].filter(Boolean).join(' ? ')}
+              </div>
               <div className="text-[#F1F5F9] mt-1">{incident.root_cause || 'Not yet diagnosed'}</div>
             </div>
             <div className="p-3 rounded-xl bg-[#06101E]/80 border border-[#1B3045]">
@@ -171,6 +184,7 @@ export function IncidentDetails() {
               <span className="text-[#94A3B8]">Recommended Runbook</span>
               <span className="font-mono text-[#00E5FF] font-semibold">
                 {incident.recommended_runbook_id || 'None'}
+                {recommendedRunbook?.requires_approval && ' ? Approval required'}
               </span>
             </div>
           </div>
@@ -184,6 +198,11 @@ export function IncidentDetails() {
           <pre className="p-3 rounded-xl bg-[#06101E] border border-[#1B3045] text-[11px] font-mono text-[#94A3B8] overflow-x-auto max-h-40 whitespace-pre-wrap">
             {incident.logs || 'No logs attached.'}
           </pre>
+          {incident.evidence_json && (
+            <pre className="p-3 rounded-xl bg-[#06101E] text-xs overflow-x-auto whitespace-pre-wrap">
+              {incident.evidence_json}
+            </pre>
+          )}
           {incident.metrics && (
             <pre className="p-3 rounded-xl bg-[#06101E] border border-[#1B3045] text-[11px] font-mono text-[#00E5FF] overflow-x-auto max-h-32">
               {safeStringify(incident.metrics)}
@@ -205,8 +224,9 @@ export function IncidentDetails() {
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[#00E5FF]">#{ex.id} ({ex.runbook_id})</span>
                     <StatusBadge status={ex.status} />
+                    <span>Verification {ex.verification_status ?? "Unknown"}</span>
                   </div>
-                  <div className="text-[11px] text-[#94A3B8]">{formatTimestamp(ex.created_at)}</div>
+                  <div className="text-[11px] text-[#94A3B8]">{formatTimestamp(ex.started_at ?? ex.created_at)}</div>
                 </div>
               ))}
             </div>
@@ -246,7 +266,7 @@ export function IncidentDetails() {
                   <div className="font-medium text-[#F1F5F9]">{log.action}</div>
                   <div className="text-[11px] text-[#94A3B8] flex justify-between mt-0.5">
                     <span>{log.actor || 'system'}</span>
-                    <span>{formatTimestamp(log.created_at)}</span>
+                    <span>{formatTimestamp(log.timestamp)}</span>
                   </div>
                 </div>
               ))}

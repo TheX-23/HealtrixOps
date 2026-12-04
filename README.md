@@ -55,7 +55,7 @@ The MVP focuses on three controlled infrastructure incidents.
 | High CPU Usage | Identify resource-intensive processes and perform controlled recovery |
 | Database Failure | Diagnose connectivity issues, execute recovery procedures, and verify connectivity |
 
-All demonstrations are designed to run inside an isolated local Docker environment.
+The MVP runs natively on Windows. Recovery demonstrations use disposable fixtures or in-process simulation. CPU-001 and DB-001 do not support real execution.
 
 ## 🛠️ Technology Stack
 
@@ -66,7 +66,7 @@ All demonstrations are designed to run inside an isolated local Docker environme
 | AI Integration | Gemini API / Groq API |
 | Database | SQLite |
 | System Monitoring | Python Psutil |
-| Containerization | Docker |
+| Local runtime | Windows, Vite (5173), FastAPI (8000), and AI agent (8001) |
 | Real-Time Communication | WebSockets |
 | Analytics | Recharts |
 | Runbook Engine | JSON-based knowledge base |
@@ -85,7 +85,7 @@ The system consists of five major components:
 
 Security is a core part of the system design.
 
-- Execute recovery actions inside a controlled Docker environment.
+- Restrict recovery to validated runbooks and trusted targets. The demo uses isolated fixtures.
 - Use predefined and validated runbooks instead of unrestricted AI-generated shell commands.
 - Implement approval mechanisms for high-risk operations.
 - Maintain execution logs and audit trails.
@@ -145,7 +145,7 @@ Hyperion-2026/
 - [x] Post-recovery verification
 - [x] Automated ticket updates
 - [x] Interactive analytics dashboard
-- [x] Docker-based demo environment
+- [x] Native Windows demo environment
 - [x] Testing and security validation
 
 ## 🎯 Project Objective
@@ -163,3 +163,9 @@ Build a functional AI-driven IT operations agent capable of reducing manual inci
 **Project:** Autonomous IT Incident Triage & Runbook Execution Agent  
 **Category:** Agentic AI | IT Automation | Cybersecurity 
 
+
+## Team contributions
+
+- **arjunpal-007** developed the React operations dashboard, navigation, visualizations, incident and monitoring interfaces, and the Copilot experience and its supporting chat implementation.
+- **TheX-23** developed the FastAPI backend, database integrations and migrations, monitoring and incident detection, AI diagnostics, role-based access, and the runbook approval, execution, verification, and ticket workflows.
+- The integration combines the dashboard and live backend contracts for testing, regression fixes, and the hackathon demonstration.

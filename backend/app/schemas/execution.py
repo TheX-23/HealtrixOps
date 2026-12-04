@@ -43,6 +43,7 @@ class ExecutionResponse(BaseModel):
     execution_mode: str = "mock"
     execution_status: str
     verification_status: str = "PENDING"
+    requested_by: Optional[str] = None
     output: Optional[str] = None
     error_reason: Optional[str] = None
     duration_ms: Optional[int] = None

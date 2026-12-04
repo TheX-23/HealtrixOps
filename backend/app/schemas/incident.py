@@ -68,6 +68,7 @@ class IncidentResponse(BaseModel):
     fingerprint: Optional[str] = None
     monitored_target: Optional[str] = None
     occurrence_count: int = 1
+    evidence_json: Optional[str] = None
     first_seen_at: Optional[datetime] = None
     last_seen_at: Optional[datetime] = None
     analysis_status: Optional[str] = None

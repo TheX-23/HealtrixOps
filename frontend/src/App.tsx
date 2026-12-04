@@ -15,6 +15,7 @@ const Monitoring = lazy(() => import('@/pages/Monitoring').then((m) => ({ defaul
 const AIDiagnosis = lazy(() =>
   import('@/pages/AIDiagnosis').then((m) => ({ default: m.AIDiagnosis }))
 );
+const AICopilot = lazy(() => import('@/pages/AICopilot').then((m) => ({ default: m.AICopilot })));
 const Runbooks = lazy(() => import('@/pages/Runbooks').then((m) => ({ default: m.Runbooks })));
 const Executions = lazy(() => import('@/pages/Executions').then((m) => ({ default: m.Executions })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
@@ -50,6 +51,7 @@ export function App() {
                 <Route path="/incidents/:id" element={<IncidentDetails />} />
                 <Route path="/monitoring" element={<Monitoring />} />
                 <Route path="/ai-diagnosis" element={<AIDiagnosis />} />
+                <Route path="/copilot" element={<AICopilot />} />
                 <Route path="/runbooks" element={<Runbooks />} />
                 <Route path="/executions" element={<Executions />} />
                 <Route path="/approvals" element={<Approvals />} />
