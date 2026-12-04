@@ -43,6 +43,12 @@ class TicketService:
                 detail=f"Incident {payload.incident_id} not found",
             )
 
+        if payload.status in ("RESOLVED", "CLOSED") and incident.status != "RESOLVED":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot resolve or close ticket before linked incident recovery is verified.",
+            )
+
         ticket = Ticket(
             incident_id=payload.incident_id,
             title=payload.title,
@@ -93,6 +99,18 @@ class TicketService:
     ) -> Ticket:
         ticket = self.get_ticket(db, ticket_id)
         update_data = payload.model_dump(exclude_unset=True)
+
+        if update_data.get("status") in ("RESOLVED", "CLOSED") and ticket.status not in (
+            "RESOLVED",
+            "CLOSED",
+        ):
+            incident = db.query(Incident).filter(Incident.id == ticket.incident_id).first()
+            if not incident or incident.status != "RESOLVED":
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Cannot resolve or close ticket before linked incident recovery is verified.",
+                )
+
         for field, value in update_data.items():
             setattr(ticket, field, value)
 

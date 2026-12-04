@@ -4,11 +4,13 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { AuthGate } from '@/components/auth/AuthGate';
 import { useAppStore } from '@/store/useAppStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const authToken = useAppStore((s) => s.authToken);
   const backendOnline = useAppStore((s) => s.backendOnline);
   const apiBaseUrl = useAppStore((s) => s.apiBaseUrl);
   const queryClient = useQueryClient();
@@ -42,7 +44,7 @@ export function AppShell() {
         )}
 
         <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
-          <Outlet />
+          {authToken ? <Outlet /> : <AuthGate />}
         </main>
       </div>
     </div>

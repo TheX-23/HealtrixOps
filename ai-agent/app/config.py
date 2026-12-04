@@ -13,12 +13,13 @@ class Settings:
     GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
     AI_PRIMARY_PROVIDER: str = os.getenv("AI_PRIMARY_PROVIDER", "groq").strip().lower()
     AI_FALLBACK_PROVIDER: str = os.getenv("AI_FALLBACK_PROVIDER", "gemini").strip().lower()
 
     AI_TIMEOUT: float = float(os.getenv("AI_TIMEOUT", "15"))
+    AI_TOTAL_DEADLINE: float = float(os.getenv("AI_TOTAL_DEADLINE", "35"))
     AI_MAX_RETRIES: int = int(os.getenv("AI_MAX_RETRIES", "1"))
 
     HOST: str = os.getenv("HOST", "0.0.0.0")

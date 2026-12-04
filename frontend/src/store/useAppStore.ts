@@ -18,6 +18,10 @@ interface AppState {
   sidebarCollapsed: boolean;
 
   // Live runtime state (non-persisted)
+  authToken: string | null;
+  authActor: string | null;
+  authRole: string | null;
+  authError: string | null;
   wsStatus: WsConnectionStatus;
   backendOnline: boolean;
   globalSearch: string;
@@ -25,6 +29,8 @@ interface AppState {
   metricHistory: MetricSample[];
 
   // Actions
+  setAuthSession: (token: string, actor: string, role: string) => void;
+  clearAuthSession: (reason?: string) => void;
   setApiBaseUrl: (url: string) => void;
   setWsUrl: (url: string) => void;
   setPollingIntervalMs: (ms: number) => void;
@@ -43,6 +49,13 @@ interface AppState {
 const defaultApiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 const defaultWsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/incidents';
 
+function sanitizePersistedApiUrl(url: unknown): string {
+  if (typeof url !== 'string' || !url.trim() || url.includes('/api/ai/status')) {
+    return defaultApiUrl;
+  }
+  return url;
+}
+
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
@@ -53,12 +66,26 @@ export const useAppStore = create<AppState>()(
       reducedMotion: false,
       sidebarCollapsed: false,
 
+      authToken: null,
+      authActor: null,
+      authRole: null,
+      authError: null,
       wsStatus: 'disconnected',
       backendOnline: true,
       globalSearch: '',
       activityFeed: [],
       metricHistory: [],
 
+      setAuthSession: (authToken, authActor, authRole) =>
+        set({ authToken, authActor, authRole, authError: null }),
+      clearAuthSession: (reason) =>
+        set({
+          authToken: null,
+          authActor: null,
+          authRole: null,
+          authError: reason ?? null,
+          wsStatus: 'disconnected',
+        }),
       setApiBaseUrl: (apiBaseUrl) => set({ apiBaseUrl }),
       setWsUrl: (wsUrl) => set({ wsUrl }),
       setPollingIntervalMs: (pollingIntervalMs) => set({ pollingIntervalMs }),
@@ -92,6 +119,14 @@ export const useAppStore = create<AppState>()(
         reducedMotion: state.reducedMotion,
         sidebarCollapsed: state.sidebarCollapsed,
       }),
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState as Partial<AppState> | undefined) ?? {};
+        return {
+          ...currentState,
+          ...persisted,
+          apiBaseUrl: sanitizePersistedApiUrl(persisted.apiBaseUrl),
+        };
+      },
     }
   )
 );

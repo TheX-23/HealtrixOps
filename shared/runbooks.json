@@ -1,0 +1,383 @@
+{
+  "registry_version": "1.1.0",
+  "aliases": {
+    "SERVER-001": "SYS-001",
+    "MEMORY-001": "MEM-001"
+  },
+  "runbooks": [
+    {
+      "id": "SYS-001",
+      "version": "1.1.0",
+      "name": "Controlled Server Recovery",
+      "category": "INFRASTRUCTURE",
+      "supported_categories": ["INFRASTRUCTURE", "SERVER"],
+      "action_kind": "remediation",
+      "real_execution_supported": true,
+      "description": "Safely restart unresponsive isolated demo server and verify health endpoints.",
+      "preconditions": ["Target is an allowlisted isolated demo server", "Health probe failed"],
+      "applicable_targets": ["demo-web", "demo-api"],
+      "risk_level": "HIGH",
+      "requires_approval": true,
+      "action_identifier": "docker_restart_server",
+      "timeout_seconds": 30,
+      "cooldown_seconds": 120,
+      "max_attempts": 2,
+      "enabled": true,
+      "steps": [
+        "Capture pre-restart service diagnostics",
+        "Gracefully stop isolated demo server",
+        "Start isolated demo server and wait for readiness",
+        "Hand off to independent HTTP health verification"
+      ],
+      "allowed_parameters": {
+        "target_service": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Explicit allowlisted demo service target",
+          "allowed_values": ["demo-web", "demo-api"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "grace_period_seconds": {
+          "type": "integer",
+          "required": false,
+          "default": 5,
+          "description": "Graceful stop timeout in seconds",
+          "min_value": 1,
+          "max_value": 30
+        }
+      },
+      "verification": {
+        "procedure": "http_health_probe",
+        "target_metric": "service_health",
+        "operator": "eq",
+        "expected_value": 1.0,
+        "expected_condition": "service_health == 1.0 (HTTP 200 healthy)",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 15,
+        "failure_condition": "HTTP status != 200 or probe unreachable"
+      },
+      "failure_handling": "Retain incident unresolved and escalate to on-call SRE",
+      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Service restart is state-changing; inspect logs on failure"}
+    },
+    {
+      "id": "CPU-001",
+      "version": "1.1.0",
+      "name": "High CPU Process Mitigation",
+      "category": "COMPUTE",
+      "supported_categories": ["COMPUTE", "PERFORMANCE"],
+      "action_kind": "unsupported",
+      "real_execution_supported": false,
+      "description": "Identify CPU-consuming demo worker and apply controlled mitigation (host processes excluded).",
+      "preconditions": ["Target is an isolated demo worker", "Sustained CPU utilization above threshold"],
+      "applicable_targets": ["demo-worker"],
+      "risk_level": "MEDIUM",
+      "requires_approval": true,
+      "action_identifier": "mitigate_high_cpu_process",
+      "timeout_seconds": 30,
+      "cooldown_seconds": 180,
+      "max_attempts": 2,
+      "enabled": true,
+      "steps": [
+        "Inspect demo worker load",
+        "Recycle isolated demo worker",
+        "Hand off to independent CPU threshold verification"
+      ],
+      "allowed_parameters": {
+        "target_service": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Explicit allowlisted demo worker target",
+          "allowed_values": ["demo-worker"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        }
+      },
+      "verification": {
+        "procedure": "metric_threshold_check",
+        "target_metric": "cpu_usage_percent",
+        "operator": "lt",
+        "expected_value": 85.0,
+        "expected_condition": "cpu_usage_percent < 85.0",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 15,
+        "failure_condition": "cpu_usage_percent >= 85.0"
+      },
+      "failure_handling": "Escalate to engineering for thread-dump inspection",
+      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Real worker mitigation not enabled without isolated container"}
+    },
+    {
+      "id": "DB-001",
+      "version": "1.1.0",
+      "name": "Database Service Restart & Verification",
+      "category": "DATABASE",
+      "supported_categories": ["DATABASE"],
+      "action_kind": "unsupported",
+      "real_execution_supported": false,
+      "description": "Restart isolated demo database service and run read-only readiness verification.",
+      "preconditions": ["Target is an isolated demo database", "Database readiness probe failed"],
+      "applicable_targets": ["demo-db"],
+      "risk_level": "HIGH",
+      "requires_approval": true,
+      "action_identifier": "docker_restart_database",
+      "timeout_seconds": 45,
+      "cooldown_seconds": 300,
+      "max_attempts": 1,
+      "enabled": true,
+      "steps": [
+        "Check active database locks",
+        "Restart isolated demo database",
+        "Hand off to independent readiness query verification"
+      ],
+      "allowed_parameters": {
+        "target_service": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Explicit allowlisted demo database target",
+          "allowed_values": ["demo-db"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        }
+      },
+      "verification": {
+        "procedure": "db_readiness_probe",
+        "target_metric": "database_status",
+        "operator": "eq",
+        "expected_value": 1.0,
+        "expected_condition": "database_status == 1.0 (readiness query succeeds)",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 20,
+        "failure_condition": "Database refuses connections or readiness query fails"
+      },
+      "failure_handling": "Keep incident open and alert DBA on-call",
+      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Real DB container restart disabled unless isolated DB container is configured"}
+    },
+    {
+      "id": "MEM-001",
+      "version": "1.1.0",
+      "name": "Memory Cache Flush & Diagnostics",
+      "category": "MEMORY",
+      "supported_categories": ["MEMORY", "PERFORMANCE"],
+      "action_kind": "remediation",
+      "real_execution_supported": true,
+      "description": "Clear explicitly identified disposable demo cache data and verify memory stabilizes.",
+      "preconditions": ["Target is an allowlisted disposable demo cache", "Memory utilization above threshold"],
+      "applicable_targets": ["demo-cache"],
+      "risk_level": "LOW",
+      "requires_approval": false,
+      "action_identifier": "flush_memory_cache",
+      "timeout_seconds": 20,
+      "cooldown_seconds": 60,
+      "max_attempts": 3,
+      "enabled": true,
+      "steps": [
+        "Snapshot disposable demo cache usage",
+        "Flush disposable demo cache entries (unless dry_run)",
+        "Hand off to independent memory threshold verification"
+      ],
+      "allowed_parameters": {
+        "target_service": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Explicit allowlisted disposable cache target",
+          "allowed_values": ["demo-cache"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "Collect diagnostics without flushing cache"
+        }
+      },
+      "verification": {
+        "procedure": "metric_threshold_check",
+        "target_metric": "memory_usage_percent",
+        "operator": "lt",
+        "expected_value": 85.0,
+        "expected_condition": "memory_usage_percent < 85.0",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 15,
+        "failure_condition": "memory_usage_percent >= 85.0"
+      },
+      "failure_handling": "Escalate to engineering for heap analysis",
+      "rollback_metadata": {"supported": false, "idempotent": true, "note": "Cache repopulates on demand"}
+    },
+    {
+      "id": "APP-001",
+      "version": "1.1.0",
+      "name": "Application Service Container Restart",
+      "category": "APPLICATION",
+      "supported_categories": ["APPLICATION"],
+      "action_kind": "remediation",
+      "real_execution_supported": true,
+      "description": "Restart failing isolated demo application service and run smoke verification.",
+      "preconditions": ["Target is an allowlisted demo application", "Application smoke probe failed"],
+      "applicable_targets": ["demo-api", "demo-web"],
+      "risk_level": "HIGH",
+      "requires_approval": true,
+      "action_identifier": "docker_restart_app_service",
+      "timeout_seconds": 30,
+      "cooldown_seconds": 120,
+      "max_attempts": 2,
+      "enabled": true,
+      "steps": [
+        "Archive recent demo stderr logs",
+        "Restart isolated demo application",
+        "Hand off to independent HTTP smoke verification"
+      ],
+      "allowed_parameters": {
+        "target_service": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Explicit allowlisted demo application target",
+          "allowed_values": ["demo-api", "demo-web"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        }
+      },
+      "verification": {
+        "procedure": "http_health_probe",
+        "target_metric": "service_health",
+        "operator": "eq",
+        "expected_value": 1.0,
+        "expected_condition": "service_health == 1.0 (HTTP 200 smoke check)",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 15,
+        "failure_condition": "Smoke check fails after restart"
+      },
+      "failure_handling": "Leave incident unresolved and page service owner",
+      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Inspect archived stderr logs"}
+    },
+    {
+      "id": "STORAGE-001",
+      "version": "1.1.0",
+      "name": "Isolated Demo Storage Cleanup",
+      "category": "STORAGE",
+      "supported_categories": ["STORAGE"],
+      "action_kind": "remediation",
+      "real_execution_supported": true,
+      "description": "Clean temporary files inside the dedicated disposable demo storage directory only.",
+      "preconditions": ["Target is demo-storage", "Disposable demo storage usage above threshold"],
+      "applicable_targets": ["demo-storage"],
+      "risk_level": "MEDIUM",
+      "requires_approval": true,
+      "action_identifier": "cleanup_disk_storage",
+      "timeout_seconds": 30,
+      "cooldown_seconds": 120,
+      "max_attempts": 2,
+      "enabled": true,
+      "steps": [
+        "Validate disposable demo storage directory boundary",
+        "Remove expired temporary files inside demo storage only",
+        "Hand off to independent demo storage threshold verification"
+      ],
+      "allowed_parameters": {
+        "target_service": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Explicit allowlisted demo storage target",
+          "allowed_values": ["demo-storage"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "retention_days": {
+          "type": "integer",
+          "required": false,
+          "default": 7,
+          "description": "Minimum age in days for temp files to clean",
+          "min_value": 0,
+          "max_value": 365
+        }
+      },
+      "verification": {
+        "procedure": "demo_storage_check",
+        "target_metric": "disk_usage_percent",
+        "operator": "lt",
+        "expected_value": 90.0,
+        "expected_condition": "disk_usage_percent < 90.0",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 15,
+        "failure_condition": "disk_usage_percent >= 90.0"
+      },
+      "failure_handling": "Alert infrastructure team for volume expansion",
+      "rollback_metadata": {"supported": false, "idempotent": true, "note": "Only removes disposable temp files"}
+    },
+    {
+      "id": "NET-001",
+      "version": "1.1.0",
+      "name": "Network Connectivity Diagnostics",
+      "category": "NETWORK",
+      "supported_categories": ["NETWORK"],
+      "action_kind": "diagnostic",
+      "real_execution_supported": true,
+      "description": "Perform read-only port reachability diagnostics against allowlisted demo targets.",
+      "preconditions": ["Target is an allowlisted demo endpoint"],
+      "applicable_targets": ["demo-api", "demo-web", "demo-db"],
+      "risk_level": "LOW",
+      "requires_approval": false,
+      "action_identifier": "diagnose_network_connectivity",
+      "timeout_seconds": 15,
+      "cooldown_seconds": 30,
+      "max_attempts": 3,
+      "enabled": true,
+      "steps": [
+        "Validate allowlisted demo host and port",
+        "Run read-only TCP reachability probe",
+        "Record diagnostic connectivity evidence"
+      ],
+      "allowed_parameters": {
+        "target_host": {
+          "type": "string",
+          "required": true,
+          "default": null,
+          "description": "Allowlisted diagnostic target",
+          "allowed_values": ["demo-api", "demo-web", "demo-db"],
+          "max_length": 64,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "port": {
+          "type": "integer",
+          "required": false,
+          "default": 8000,
+          "description": "Target TCP port to probe",
+          "min_value": 1,
+          "max_value": 65535
+        }
+      },
+      "verification": {
+        "procedure": "port_reachability_probe",
+        "target_metric": "network_connectivity",
+        "operator": "eq",
+        "expected_value": 1.0,
+        "expected_condition": "network_connectivity == 1.0 (TCP port reachable)",
+        "required_samples": 2,
+        "sampling_interval_seconds": 0.2,
+        "observation_duration_seconds": 1,
+        "timeout_seconds": 10,
+        "failure_condition": "Target host/port remains unreachable"
+      },
+      "failure_handling": "Escalate to network engineering",
+      "rollback_metadata": {"supported": false, "idempotent": true, "note": "Read-only diagnostic probe"}
+    }
+  ]
+}

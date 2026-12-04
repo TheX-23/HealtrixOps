@@ -3,8 +3,9 @@
 from typing import Optional
 from urllib.parse import urlparse
 import httpx
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 
+from app.auth import AuthContext, require_admin, require_operator
 from app.config import settings
 
 router = APIRouter()
@@ -53,34 +54,38 @@ async def _forward_ai_request(
         )
 
 
-@router.get("/status")
+@router.get("/status", dependencies=[Depends(require_operator)])
 async def get_ai_status():
     return await _forward_ai_request("GET", "/status")
 
 
-@router.post("/test/groq")
+@router.post("/test/groq", dependencies=[Depends(require_admin)])
 async def test_groq(
     x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token")
 ):
-    return await _forward_ai_request("POST", "/test/groq", x_admin_token=x_admin_token)
+    token = settings.AI_ADMIN_DIAGNOSTICS_TOKEN or x_admin_token
+    return await _forward_ai_request("POST", "/test/groq", x_admin_token=token)
 
 
-@router.post("/test/gemini")
+@router.post("/test/gemini", dependencies=[Depends(require_admin)])
 async def test_gemini(
     x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token")
 ):
-    return await _forward_ai_request("POST", "/test/gemini", x_admin_token=x_admin_token)
+    token = settings.AI_ADMIN_DIAGNOSTICS_TOKEN or x_admin_token
+    return await _forward_ai_request("POST", "/test/gemini", x_admin_token=token)
 
 
-@router.post("/test/failover")
+@router.post("/test/failover", dependencies=[Depends(require_admin)])
 async def test_failover(
     x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token")
 ):
-    return await _forward_ai_request("POST", "/test/failover", x_admin_token=x_admin_token)
+    token = settings.AI_ADMIN_DIAGNOSTICS_TOKEN or x_admin_token
+    return await _forward_ai_request("POST", "/test/failover", x_admin_token=token)
 
 
-@router.post("/test/incident")
+@router.post("/test/incident", dependencies=[Depends(require_admin)])
 async def test_incident(
     x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token")
 ):
-    return await _forward_ai_request("POST", "/test/incident", x_admin_token=x_admin_token)
+    token = settings.AI_ADMIN_DIAGNOSTICS_TOKEN or x_admin_token
+    return await _forward_ai_request("POST", "/test/incident", x_admin_token=token)

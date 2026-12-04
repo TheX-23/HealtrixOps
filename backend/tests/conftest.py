@@ -10,13 +10,22 @@ from sqlalchemy.orm import sessionmaker
 os.environ["AUTO_SEED_DEMO_DATA"] = "false"
 os.environ["USE_MOCK_AI"] = "true"
 os.environ["USE_MOCK_EXECUTION"] = "true"
+os.environ["RECOVERY_MODE"] = "mock"
+os.environ["MONITORING_ENABLED"] = "false"
+os.environ["AUTH_ENABLED"] = "true"
+os.environ["ADMIN_API_TOKEN"] = "test-admin-token"
+os.environ["OPERATOR_API_TOKEN"] = "test-operator-token"
+os.environ["MONITORING_API_TOKEN"] = "test-monitoring-token"
+os.environ["EXECUTOR_API_TOKEN"] = "test-executor-token"
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.monitoring_service import monitoring_service  # noqa: E402
 
 
 @pytest.fixture()
 def test_db(tmp_path):
+    monitoring_service.reset_runtime_state()
     db_file = tmp_path / "test_healtrixops.db"
     engine = create_engine(
         f"sqlite:///{db_file.as_posix()}",
@@ -50,3 +59,23 @@ def test_db(tmp_path):
 def client(test_db):
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture()
+def admin_headers():
+    return {"Authorization": "Bearer test-admin-token"}
+
+
+@pytest.fixture()
+def operator_headers():
+    return {"Authorization": "Bearer test-operator-token"}
+
+
+@pytest.fixture()
+def monitoring_headers():
+    return {"Authorization": "Bearer test-monitoring-token"}
+
+
+@pytest.fixture()
+def executor_headers():
+    return {"Authorization": "Bearer test-executor-token"}

@@ -12,8 +12,9 @@ class ConnectionManager:
     def __init__(self) -> None:
         self.active_connections: List[WebSocket] = []
 
-    async def connect(self, websocket: WebSocket) -> None:
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket, already_accepted: bool = False) -> None:
+        if not already_accepted:
+            await websocket.accept()
         self.active_connections.append(websocket)
         logger.info(
             "WebSocket client connected",

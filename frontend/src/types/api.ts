@@ -28,7 +28,13 @@ export interface Incident {
   title: string;
   description: string;
   source: string;
+  monitored_target?: string | null;
   severity: SeverityLevel;
+  original_severity?: SeverityLevel | null;
+  ai_severity?: SeverityLevel | null;
+  effective_severity?: SeverityLevel | null;
+  is_seeded?: number;
+  occurrence_count?: number;
   status: IncidentStatus;
   category?: string | null;
   logs?: string | null;
@@ -36,6 +42,11 @@ export interface Incident {
   root_cause?: string | null;
   recommended_action?: string | null;
   recommended_runbook_id?: string | null;
+  recommended_runbook_version?: string | null;
+  analysis_status?: string | null;
+  analysis_provider?: string | null;
+  analysis_model?: string | null;
+  analysis_fallback_used?: boolean | null;
   risk_level?: string | null;
   requires_approval?: boolean;
   created_at: string;
@@ -80,11 +91,30 @@ export interface SystemMetrics {
 }
 
 export interface MonitoringEventPayload {
+  title?: string;
+  description?: string;
   source: string;
   event_type: string;
+  metric_name?: string;
+  observed_value?: number;
+  threshold?: number;
   severity: SeverityLevel;
   message: string;
   metrics?: Record<string, unknown>;
+  timestamp?: string;
+}
+
+export interface MonitoringStatus {
+  monitoring_enabled: boolean;
+  running: boolean;
+  sampling_interval_seconds: number;
+  consecutive_violations_required: number;
+  last_collection_at?: string | null;
+  last_collection_error?: string | null;
+  total_collections: number;
+  total_incidents_created: number;
+  total_deduplicated: number;
+  thresholds: Record<string, number>;
 }
 
 export interface Runbook {
@@ -107,10 +137,20 @@ export interface RunbookExecutePayload {
 export interface Execution {
   id: number;
   incident_id: number;
-  runbook_id: string;
+  runbook_id?: string | null;
+  runbook_version?: string | null;
+  runbook_name?: string;
+  command?: string;
+  target_id?: string | null;
+  execution_mode?: string;
+  execution_status?: string;
+  verification_status?: string;
   status: string;
   requested_by?: string;
   output?: string | null;
+  error_reason?: string | null;
+  duration_ms?: number | null;
+  is_seeded?: number;
   error?: string | null;
   steps_completed?: unknown[];
   started_at?: string | null;
@@ -121,13 +161,23 @@ export interface Execution {
 export interface Approval {
   id: number;
   incident_id: number;
-  runbook_id: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  execution_id?: number | null;
+  requested_action?: string;
+  runbook_id?: string | null;
+  runbook_version?: string | null;
+  target_id?: string | null;
+  approval_status?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'INVALIDATED' | string;
   risk_level?: string;
   requested_by?: string;
+  approved_by?: string | null;
+  decision_comment?: string | null;
+  is_seeded?: number;
   actor?: string | null;
   comment?: string | null;
   created_at: string;
+  approved_at?: string | null;
+  expires_at?: string | null;
   decided_at?: string | null;
 }
 

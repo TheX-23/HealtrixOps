@@ -1,7 +1,7 @@
 """AuditLog ORM model."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, event
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -18,11 +18,18 @@ class AuditLog(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     incident_id = Column(
-        Integer, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True, index=True
+        Integer, ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    original_incident_id = Column(Integer, nullable=True, index=True)
     action = Column(String(100), nullable=False, index=True)
     actor = Column(String(100), nullable=False)
     details = Column(Text, nullable=True)
     timestamp = Column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
 
     incident = relationship("Incident", back_populates="audit_logs")
+
+
+@event.listens_for(AuditLog, "before_insert")
+def _capture_original_incident_id(_mapper, _connection, target: AuditLog) -> None:
+    if target.original_incident_id is None and target.incident_id is not None:
+        target.original_incident_id = target.incident_id

@@ -6,14 +6,17 @@ import { toast } from 'sonner';
 import { approvalsApi } from '@/api/approvals';
 import { RiskBadge, StatusBadge } from '@/components/common/Badges';
 import { ConfirmDialog, EmptyState, ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
+import { useAppStore } from '@/store/useAppStore';
 import { formatTimestamp } from '@/utils/format';
 import type { Approval } from '@/types/api';
 
 export function Approvals() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const authRole = useAppStore((s) => s.authRole);
+  const authActor = useAppStore((s) => s.authActor);
+  const isAdmin = authRole === 'admin';
 
-  const [actor, setActor] = useState('admin');
   const [comment, setComment] = useState('Approved after risk review');
   const [decisionTarget, setDecisionTarget] = useState<{
     approval: Approval;
@@ -29,8 +32,8 @@ export function Approvals() {
   const decisionMutation = useMutation({
     mutationFn: ({ id, action }: { id: number; action: 'approve' | 'reject' }) =>
       action === 'approve'
-        ? approvalsApi.approve(id, { actor: actor.trim() || 'admin', comment: comment.trim() || 'Approved' })
-        : approvalsApi.reject(id, { actor: actor.trim() || 'admin', comment: comment.trim() || 'Rejected' }),
+        ? approvalsApi.approve(id, { actor: authActor || 'admin', comment: comment.trim() || 'Approved' })
+        : approvalsApi.reject(id, { actor: authActor || 'admin', comment: comment.trim() || 'Rejected' }),
     onSuccess: (_, vars) => {
       toast.success(`Approval #${vars.id} ${vars.action}d`);
       queryClient.invalidateQueries({ queryKey: ['approvals'] });
@@ -66,20 +69,24 @@ export function Approvals() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <input
-            value={actor}
-            onChange={(e) => setActor(e.target.value)}
-            placeholder="Actor (e.g., admin)"
-            className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9] w-36"
-          />
+          <span className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#94A3B8]">
+            Signed in: <strong className="text-[#F1F5F9]">{authActor || 'unknown'}</strong> ({authRole})
+          </span>
           <input
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             placeholder="Decision comment"
-            className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9] w-60"
+            disabled={!isAdmin}
+            className="px-3 py-2 rounded-xl bg-[#06101E] border border-[#1B3045] text-[#F1F5F9] w-60 disabled:opacity-50"
           />
         </div>
       </div>
+
+      {!isAdmin && (
+        <div className="p-3.5 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/35 text-xs text-[#F59E0B]">
+          Administrator role required to approve or reject high-risk recovery executions.
+        </div>
+      )}
 
       {/* Pending List */}
       {pending.length === 0 ? (
@@ -114,15 +121,17 @@ export function Approvals() {
 
               <div className="flex items-center gap-2 pt-2">
                 <button
-                  onClick={() => setDecisionTarget({ approval: app, action: 'approve' })}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#00E5A0] hover:bg-[#00E5A0]/90 text-[#030B17] text-xs font-semibold cursor-pointer"
+                  onClick={() => isAdmin && setDecisionTarget({ approval: app, action: 'approve' })}
+                  disabled={!isAdmin}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#00E5A0] hover:bg-[#00E5A0]/90 disabled:opacity-40 disabled:cursor-not-allowed text-[#030B17] text-xs font-semibold cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   Approve
                 </button>
                 <button
-                  onClick={() => setDecisionTarget({ approval: app, action: 'reject' })}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF4757]/15 hover:bg-[#FF4757]/25 text-[#FF4757] border border-[#FF4757]/40 text-xs font-semibold cursor-pointer"
+                  onClick={() => isAdmin && setDecisionTarget({ approval: app, action: 'reject' })}
+                  disabled={!isAdmin}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#FF4757]/15 hover:bg-[#FF4757]/25 disabled:opacity-40 disabled:cursor-not-allowed text-[#FF4757] border border-[#FF4757]/40 text-xs font-semibold cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                   Reject
@@ -171,7 +180,7 @@ export function Approvals() {
       <ConfirmDialog
         open={Boolean(decisionTarget)}
         title={`${decisionTarget?.action === 'approve' ? 'Approve' : 'Reject'} Request #${decisionTarget?.approval.id}?`}
-        description={`Actor: "${actor}" — Comment: "${comment}"`}
+        description={`Actor: "${authActor || 'admin'}" — Comment: "${comment}"`}
         confirmLabel={decisionTarget?.action === 'approve' ? 'Approve' : 'Reject'}
         destructive={decisionTarget?.action === 'reject'}
         loading={decisionMutation.isPending}

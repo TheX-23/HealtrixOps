@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.auth import AuthContext, require_operator
 from app.database import get_db
 from app.schemas.common import ok
 from app.schemas.execution import ExecutionResponse, RunbookExecuteRequest
@@ -12,13 +13,13 @@ from app.services.runbook_integration_service import runbook_integration_service
 router = APIRouter(prefix="/api/runbooks", tags=["Runbooks"])
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(require_operator)])
 def list_runbooks():
     runbooks = [rb.model_dump() for rb in runbook_integration_service.list_runbooks()]
     return ok(data=runbooks, message="Runbooks retrieved successfully")
 
 
-@router.get("/{runbook_id}")
+@router.get("/{runbook_id}", dependencies=[Depends(require_operator)])
 def get_runbook(runbook_id: str):
     runbook = runbook_integration_service.get_runbook(runbook_id)
     if not runbook:
@@ -31,7 +32,9 @@ def get_runbook(runbook_id: str):
 
 @router.post("/execute", status_code=status.HTTP_202_ACCEPTED)
 async def execute_runbook(
-    payload: RunbookExecuteRequest, db: Session = Depends(get_db)
+    payload: RunbookExecuteRequest,
+    auth: AuthContext = Depends(require_operator),
+    db: Session = Depends(get_db),
 ):
     """
     Forward a predefined runbook execution request to the execution integration module.
@@ -41,8 +44,9 @@ async def execute_runbook(
         db=db,
         incident_id=payload.incident_id,
         runbook_id=payload.runbook_id,
-        requested_by=payload.requested_by,
+        requested_by=auth.actor,
         parameters=payload.parameters,
+        target_id=payload.target_id,
     )
     msg = (
         "Execution queued pending administrator approval"

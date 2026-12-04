@@ -33,15 +33,21 @@ class IncidentAnalysisResponse(BaseModel):
     category: CategoryEnum
     severity: SeverityEnum
     confidence: float = Field(..., ge=0.0, le=1.0)
+    summary: Optional[str] = None
     root_cause: str = Field(..., min_length=3)
     evidence: List[str] = Field(default_factory=list)
+    alternative_causes: List[str] = Field(default_factory=list)
     recommended_action: str = Field(..., min_length=3)
     runbook_id: Optional[str] = None
+    recommended_parameters: Dict[str, Any] = Field(default_factory=dict)
     risk_level: RiskEnum = "MEDIUM"
     requires_approval: bool = True
     explanation: str = Field(..., min_length=3)
     provider: ProviderEnum
+    model_used: Optional[str] = None
     fallback_used: bool = False
+    latency_ms: Optional[int] = None
+    analyzed_at: Optional[str] = None
 
 
 class ProviderTestResult(BaseModel):

@@ -1,5 +1,7 @@
 """Diagnostics and live health verification service for Groq, Gemini, and failover."""
 
+from concurrent.futures import ThreadPoolExecutor
+import logging
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict
@@ -9,8 +11,10 @@ from app.config import settings
 from app.providers.gemini_provider import gemini_provider
 from app.providers.groq_provider import groq_provider
 from app.schemas import IncidentAnalysisRequest, IncidentAnalysisResponse, ProviderTestResult
-from app.services.ai_orchestrator import ai_orchestrator
+from app.services.ai_orchestrator import ai_orchestrator, sanitize_error
 from app.services.runbook_selector import runbook_selector
+
+logger = logging.getLogger("healtrixops.ai.diagnostics")
 
 SYNTHETIC_INCIDENT = IncidentAnalysisRequest(
     incident_id=999,
@@ -23,19 +27,6 @@ SYNTHETIC_INCIDENT = IncidentAnalysisRequest(
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def _sanitize_error(exc: Exception) -> str:
-    """Return a concise, secret-free error description."""
-    err_type = type(exc).__name__
-    msg = str(exc)
-    # Strip any accidental key fragments
-    for secret in (settings.GROQ_API_KEY, settings.GEMINI_API_KEY, settings.ADMIN_DIAGNOSTICS_TOKEN):
-        if secret and secret in msg:
-            msg = msg.replace(secret, "[REDACTED]")
-    if len(msg) > 180:
-        msg = msg[:180] + "..."
-    return f"{err_type}: {msg}" if msg else err_type
 
 
 class DiagnosticsService:
@@ -74,7 +65,7 @@ class DiagnosticsService:
                 success=False,
                 model=model,
                 latency_ms=latency_ms,
-                message=f"Provider check failed ({_sanitize_error(exc)})",
+                message=f"Provider check failed ({sanitize_error(exc)})",
                 tested_at=tested_at,
             )
 
@@ -154,6 +145,45 @@ class DiagnosticsService:
                 "analysis": analysis.model_dump(),
             },
         }
+
+    def verify_configured_providers(self) -> Dict[str, ProviderTestResult]:
+        """Verify configured LLM providers on startup so /api/ai/status reflects live health."""
+        providers = []
+        if groq_provider.is_available():
+            providers.append("groq")
+        if gemini_provider.is_available():
+            providers.append("gemini")
+
+        if not providers:
+            logger.info("No LLM provider API keys configured; skipping startup verification")
+            return {}
+
+        results: Dict[str, ProviderTestResult] = {}
+        with ThreadPoolExecutor(max_workers=len(providers)) as executor:
+            futures = {name: executor.submit(self.test_provider, name) for name in providers}
+            for name, future in futures.items():
+                result = future.result()
+                results[name] = result
+                if result.success:
+                    logger.info(
+                        "Startup provider verified: %s (%s, %dms)",
+                        name,
+                        result.model,
+                        result.latency_ms,
+                    )
+                else:
+                    logger.warning(
+                        "Startup provider check failed: %s (%s) - %s",
+                        name,
+                        result.model,
+                        result.message,
+                    )
+
+        primary = settings.AI_PRIMARY_PROVIDER
+        if primary in results and results[primary].success:
+            ai_orchestrator.last_successful_provider = primary
+
+        return results
 
 
 diagnostics_service = DiagnosticsService()

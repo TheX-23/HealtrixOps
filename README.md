@@ -1,165 +1,55 @@
-# ⚡ Autonomous IT Incident Triage & Runbook Execution Agent
+# HealtrixOps – Autonomous IT Incident Triage & Runbook Execution Agent
 
-**Hyperion 2026 | Problem Statement 2.1**
+**Event:** HYPERION 2026
 
-An AI-powered IT operations agent that detects, analyses, diagnoses, and resolves infrastructure incidents through automated runbook execution.
+> **Scope Note:** Docker deployment (Phase 11) has been intentionally removed from the current MVP scope. HealtrixOps runs natively on local Windows/Python/Node.js with isolated in-process demo fixtures.
 
-## 🚀 Overview
-
-IT operations teams spend significant time manually investigating server failures, analysing logs, identifying root causes, and resolving recurring incidents.
-
-Our solution aims to automate this process using an intelligent AI agent that monitors infrastructure, classifies incidents, selects appropriate recovery procedures, executes safe actions, and verifies resolution.
-
-Unlike traditional monitoring systems that simply generate alerts, our agent focuses on **end-to-end incident resolution and automated recovery**.
-
-## 🎯 Key Features
-
-- **Real-Time Monitoring:** Monitor CPU usage, memory consumption, server health, and application status.
-- **Intelligent Incident Classification:** Categorize incoming incidents based on their nature and severity.
-- **Root Cause Analysis:** Analyse system logs and identify potential causes of failures.
-- **Automated Runbook Execution:** Select and execute predefined recovery procedures.
-- **Self-Healing Infrastructure:** Automatically recover from supported infrastructure failures.
-- **Human-in-the-Loop Approval:** Require administrator authorization for high-risk operations.
-- **Resolution Verification:** Check whether recovery actions actually resolve the incident.
-- **Automated Ticket Management:** Maintain incident status and resolution information.
-- **Audit Logging:** Record decisions, execution history, and recovery actions.
-- **Analytics Dashboard:** Visualize incidents, system health, and resolution statistics.
-
-## ⚙️ System Workflow
-
-```mermaid
-flowchart TD
-    A[Infrastructure Monitoring] --> B[Incident Detection]
-    B --> C[AI Incident Analysis]
-    C --> D[Root Cause Diagnosis]
-    D --> E[Runbook Selection]
-    E --> F{Risk Assessment}
-    F -->|Low Risk| G[Automated Execution]
-    F -->|High Risk| H[Admin Approval]
-    H --> G
-    G --> I[Recovery Verification]
-    I --> J{Resolved?}
-    J -->|Yes| K[Update Ticket]
-    J -->|No| L[Escalate Incident]
-    L --> K
-    K --> M[Audit Logs & Analytics]
-```
-
-## 🧪 Live Demo Scenarios
-
-The MVP focuses on three controlled infrastructure incidents.
-
-| Scenario | Expected AI Response |
-|---|---|
-| Server Down | Detect failure and execute an approved restart procedure |
-| High CPU Usage | Identify resource-intensive processes and perform controlled recovery |
-| Database Failure | Diagnose connectivity issues, execute recovery procedures, and verify connectivity |
-
-All demonstrations are designed to run inside an isolated local Docker environment.
-
-## 🛠️ Technology Stack
-
-| Component | Technology |
-|---|---|
-| Frontend | React.js, Tailwind CSS |
-| Backend | Python, FastAPI |
-| AI Integration | Gemini API / Groq API |
-| Database | SQLite |
-| System Monitoring | Python Psutil |
-| Containerization | Docker |
-| Real-Time Communication | WebSockets |
-| Analytics | Recharts |
-| Runbook Engine | JSON-based knowledge base |
-
-## 🏗️ Proposed Architecture
-
-The system consists of five major components:
-
-1. **Monitoring Engine:** Collects infrastructure metrics and detects abnormal conditions.
-2. **AI Decision Engine:** Analyses incidents, classifies severity, and determines recovery procedures.
-3. **Runbook Execution Engine:** Executes predefined actions with risk-based authorization.
-4. **Verification Engine:** Checks system health after recovery attempts.
-5. **Management Dashboard:** Displays incidents, execution history, ticket status, and analytics.
-
-## 🔐 Security & Reliability
-
-Security is a core part of the system design.
-
-- Execute recovery actions inside a controlled Docker environment.
-- Use predefined and validated runbooks instead of unrestricted AI-generated shell commands.
-- Implement approval mechanisms for high-risk operations.
-- Maintain execution logs and audit trails.
-- Validate recovery results before marking incidents as resolved.
-- Provide a rule-based fallback when external AI APIs are unavailable.
-
-## 📁 Project Structure
-
-Proposed repository organization:
+## Architecture
 
 ```text
-Hyperion-2026/
-│
-├── frontend/
-│   ├── src/
-│   └── package.json
-│
-├── backend/
-│   ├── main.py
-│   ├── routes/
-│   ├── services/
-│   └── requirements.txt
-│
-├── ai-agent/
-│   ├── incident_analyzer.py
-│   └── decision_engine.py
-│
-├── runbooks/
-│   ├── server_down.json
-│   ├── high_cpu.json
-│   └── database_failure.json
-│
-├── monitoring/
-│   └── monitor.py
-│
-├── docker/
-│   └── docker-compose.yml
-│
-├── database/
-│
-├── docs/
-│
-└── README.md
+psutil + Service Probes -> MonitoringService -> Deduplication (fingerprint)
+-> Incident + Auto-Ticket (SQLite) -> AI Orchestrator (Groq -> Gemini -> Rule-Based)
+-> Authoritative Runbook Registry (shared/runbooks.json) -> Target & Parameter Validation
+-> Risk Policy -> Human Approval (Admin RBAC + Snapshot Hash)
+-> Controlled RecoveryExecutor -> Independent VerificationService
+-> Incident Resolution + Ticket Sync -> Authenticated WebSocket & React Dashboard
 ```
 
-*The directory structure is a proposed organization and should be updated to match the actual implementation.*
+## Quick Start (Local Windows)
 
-## 🚦 Development Roadmap
+1. **AI Agent (Port 8001)**
+   ```powershell
+   Set-Location d:\Programs\HealtrixOps\ai-agent
+   python -m uvicorn app.main:app --host 0.0.0.0 --port 8001
+   ```
+2. **Backend (Port 8000)**
+   ```powershell
+   Set-Location d:\Programs\HealtrixOps\backend
+   alembic upgrade head
+   python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+   ```
+3. **Frontend (Port 5173)**
+   ```powershell
+   Set-Location d:\Programs\HealtrixOps\frontend
+   npm run dev
+   ```
 
-- [ ] Infrastructure monitoring and incident detection
-- [ ] Backend APIs and database integration
-- [ ] AI-powered incident classification
-- [ ] Root cause analysis
-- [ ] JSON-based runbook engine
-- [ ] Controlled automated recovery
-- [ ] Human approval workflow
-- [ ] Post-recovery verification
-- [ ] Automated ticket updates
-- [ ] Interactive analytics dashboard
-- [ ] Docker-based demo environment
-- [ ] Testing and security validation
+## Security & Safety Model
 
-## 🎯 Project Objective
+- `AUTH_ENABLED=true` by default; role-based tokens (`ADMIN_API_TOKEN`, `OPERATOR_API_TOKEN`, `MONITORING_API_TOKEN`, `EXECUTOR_API_TOKEN`) configured via `backend/.env`.
+- WebSocket `/ws/incidents` authenticates via headers or first-message `{"type":"auth","token":"..."}` handshake; query-string tokens are rejected.
+- `RECOVERY_MODE=disabled` by default; `RECOVERY_KILL_SWITCH=true` halts all execution.
+- Host-level recovery is prohibited; only explicitly registered isolated demo targets (`demo-web`, `demo-api`, `demo-cache`, `demo-storage`) are eligible, using isolated in-process/temp-directory fixtures (not host or container restarts). Unsupported handlers (`CPU-001`, `DB-001`) remain disabled.
+- Execution `SUCCESS` transitions incidents to `AWAITING_VERIFICATION`; only independent `VerificationService` (`VERIFIED_RECOVERY`) resolves incidents.
 
-Build a functional AI-driven IT operations agent capable of reducing manual incident response effort through intelligent diagnosis, controlled automation, and verified recovery.
+## Manual Verification & Tests
 
-## 🏆 Our USP
-
-**We don't just detect IT problems. We autonomously diagnose, resolve, and verify them.**
-
----
-
-**Event:** HYPERION 2026  
-**Problem Statement:** PS 2.1  
-**Project:** Autonomous IT Incident Triage & Runbook Execution Agent  
-**Category:** Agentic AI | IT Automation | Cybersecurity 
-
+1. Open `http://localhost:5173` and sign in with `OPERATOR_API_TOKEN` or `ADMIN_API_TOKEN` from `backend/.env`.
+2. Verify Dashboard, Monitoring, and WebSocket (`Connected`) load without `401` errors.
+3. Confirm operator role cannot approve high-risk actions, while admin role can.
+4. Run automated verification suites:
+   ```powershell
+   Set-Location d:\Programs\HealtrixOps\backend; python -m pytest -q
+   Set-Location d:\Programs\HealtrixOps\ai-agent; python -m pytest -q
+   Set-Location d:\Programs\HealtrixOps\frontend; npm run build
+   ```

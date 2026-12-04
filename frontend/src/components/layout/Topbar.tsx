@@ -1,15 +1,19 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
+  Bot,
+  Database,
+  LogOut,
   Menu,
   RefreshCw,
   Search,
   Settings,
+  Shield,
   Wifi,
   WifiOff,
-  Server,
 } from 'lucide-react';
+import { monitoringApi } from '@/api/monitoring';
 import { useAppStore } from '@/store/useAppStore';
 import { cn } from '@/utils/format';
 
@@ -31,11 +35,37 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  const authToken = useAppStore((s) => s.authToken);
+  const authRole = useAppStore((s) => s.authRole);
+  const clearAuthSession = useAppStore((s) => s.clearAuthSession);
   const wsStatus = useAppStore((s) => s.wsStatus);
   const backendOnline = useAppStore((s) => s.backendOnline);
+  const pollingIntervalMs = useAppStore((s) => s.pollingIntervalMs);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setGlobalSearch = useAppStore((s) => s.setGlobalSearch);
   const activityFeed = useAppStore((s) => s.activityFeed);
+
+  const { data: healthData, isError: healthError } = useQuery({
+    queryKey: ['topbar-health'],
+    queryFn: monitoringApi.health,
+    refetchInterval: pollingIntervalMs,
+    retry: 1,
+  });
+
+  const { data: aiStatusData, isError: aiError } = useQuery({
+    queryKey: ['topbar-ai-status'],
+    queryFn: monitoringApi.aiStatus,
+    enabled: Boolean(authToken),
+    refetchInterval: authToken ? pollingIntervalMs : false,
+    retry: false,
+  });
+
+  const dbConnected = !healthError && backendOnline && healthData?.database === 'connected';
+  const aiReachable = !aiError && Boolean(aiStatusData);
+  const aiProviderVerified = Boolean(
+    aiStatusData?.api_verified?.groq || aiStatusData?.api_verified?.gemini,
+  );
+  const aiWorking = aiReachable && (aiProviderVerified || aiStatusData?.rule_based_fallback_enabled);
 
   const pageTitle =
     location.pathname.startsWith('/incidents/')
@@ -77,18 +107,44 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
 
       {/* Status & Actions */}
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* Backend Status */}
+        {/* Backend & Database Status */}
         <div
           className={cn(
             'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border',
-            backendOnline
+            dbConnected
               ? 'bg-[#00E5A0]/10 text-[#00E5A0] border-[#00E5A0]/30'
               : 'bg-[#FF4757]/10 text-[#FF4757] border-[#FF4757]/30'
           )}
-          title={backendOnline ? 'Backend API Connected' : 'Backend API Unreachable'}
+          title={
+            dbConnected
+              ? `Backend (8000) & Database: ${healthData?.database ?? 'connected'}`
+              : 'Backend (8000) or Database Unreachable'
+          }
         >
-          <Server className="w-3 h-3" />
-          <span>{backendOnline ? 'API Online' : 'API Offline'}</span>
+          <Database className="w-3 h-3" />
+          <span>{dbConnected ? 'DB Connected' : 'DB Offline'}</span>
+        </div>
+
+        {/* AI Agent Status */}
+        <div
+          className={cn(
+            'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border',
+            !aiReachable
+              ? 'bg-[#FF4757]/10 text-[#FF4757] border-[#FF4757]/30'
+              : aiProviderVerified
+              ? 'bg-[#00E5A0]/10 text-[#00E5A0] border-[#00E5A0]/30'
+              : 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30'
+          )}
+          title={
+            !aiReachable
+              ? 'AI Agent (8001) Unreachable'
+              : `AI Agent (8001) Active — Primary: ${aiStatusData?.primary_provider} (verified: ${Boolean(aiStatusData?.api_verified?.groq)}), Fallback: ${aiStatusData?.fallback_provider} (verified: ${Boolean(aiStatusData?.api_verified?.gemini)})`
+          }
+        >
+          <Bot className="w-3 h-3" />
+          <span>
+            {!aiReachable ? 'AI Offline' : aiWorking ? 'AI Connected' : 'AI Degraded'}
+          </span>
         </div>
 
         {/* WebSocket Status */}
@@ -142,6 +198,29 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
         >
           <Settings className="w-4 h-4" />
         </button>
+
+        {authToken && (
+          <>
+            <div
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#0A1929] border border-[#1B3045] text-[#F1F5F9]"
+              title={`Signed in role: ${authRole}`}
+            >
+              <Shield className="w-3 h-3 text-[#00E5FF]" />
+              <span className="capitalize">{authRole}</span>
+            </div>
+            <button
+              onClick={() => {
+                clearAuthSession();
+                queryClient.clear();
+              }}
+              title="Sign out"
+              aria-label="Sign out"
+              className="p-2 rounded-xl bg-[#0A1929] border border-[#1B3045] text-[#94A3B8] hover:text-[#FF4757] hover:border-[#FF4757]/40 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </>
+        )}
       </div>
     </header>
   );

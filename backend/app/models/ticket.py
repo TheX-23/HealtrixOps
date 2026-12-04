@@ -25,6 +25,9 @@ class Ticket(Base):
     priority = Column(String(20), nullable=False, default="MEDIUM")
     status = Column(String(30), nullable=False, default="OPEN", index=True)
     assigned_to = Column(String(100), nullable=True, default="Autonomous Triage Agent")
+    history_json = Column(Text, nullable=True)
+    resolution_summary = Column(Text, nullable=True)
+    escalation_reason = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
 

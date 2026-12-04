@@ -36,11 +36,15 @@ class AIIntegrationService:
             return AIAnalysisResponse(
                 category="DATABASE",
                 severity="HIGH",
+                confidence=0.75,
                 root_cause="Database service unavailable or connection pool exhausted.",
+                evidence=["Database connection failure indicators in incident context"],
                 recommended_action="Restart database service and verify connection health.",
                 runbook_id="DB-001",
                 risk_level="MEDIUM",
                 requires_approval=True,
+                provider="mock_backend",
+                fallback_used=True,
                 is_mock=True,
             )
 
@@ -48,11 +52,15 @@ class AIIntegrationService:
             return AIAnalysisResponse(
                 category="COMPUTE",
                 severity="HIGH",
+                confidence=0.75,
                 root_cause="Runaway worker process consuming excessive CPU cycles.",
+                evidence=["CPU spike indicators in incident context"],
                 recommended_action="Run CPU diagnostics and throttle/recycle offending worker.",
                 runbook_id="CPU-001",
                 risk_level="MEDIUM",
-                requires_approval=False,
+                requires_approval=True,
+                provider="mock_backend",
+                fallback_used=True,
                 is_mock=True,
             )
 
@@ -60,11 +68,15 @@ class AIIntegrationService:
             return AIAnalysisResponse(
                 category="MEMORY",
                 severity="MEDIUM",
+                confidence=0.75,
                 root_cause="Elevated memory pressure due to uncollected cache buffers.",
+                evidence=["Memory pressure indicators in incident context"],
                 recommended_action="Flush non-essential caches and inspect heap usage.",
                 runbook_id="MEM-001",
                 risk_level="LOW",
                 requires_approval=False,
+                provider="mock_backend",
+                fallback_used=True,
                 is_mock=True,
             )
 
@@ -72,22 +84,30 @@ class AIIntegrationService:
             return AIAnalysisResponse(
                 category="INFRASTRUCTURE",
                 severity="CRITICAL",
+                confidence=0.75,
                 root_cause="Primary application host or container failed health probes.",
+                evidence=["Server availability indicators in incident context"],
                 recommended_action="Execute controlled server/container restart procedure.",
                 runbook_id="SYS-001",
                 risk_level="HIGH",
                 requires_approval=True,
+                provider="mock_backend",
+                fallback_used=True,
                 is_mock=True,
             )
 
         return AIAnalysisResponse(
             category="APPLICATION",
             severity="HIGH",
+            confidence=0.6,
             root_cause="Application service health check failure or unhandled worker crash.",
+            evidence=["Application failure indicators in incident context"],
             recommended_action="Restart application container and run smoke verification.",
             runbook_id="APP-001",
             risk_level="HIGH",
             requires_approval=True,
+            provider="mock_backend",
+            fallback_used=True,
             is_mock=True,
         )
 

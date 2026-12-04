@@ -208,3 +208,61 @@ def test_live_providers_integration():
         resp = client.post("/api/ai/test/gemini")
         assert resp.status_code == 200
         assert resp.json()["success"] is True
+
+
+def test_verify_configured_providers_updates_status():
+    from app.services.diagnostics_service import diagnostics_service
+
+    ai_orchestrator.api_verified = {"groq": False, "gemini": False}
+    ai_orchestrator.provider_latency_ms = {"groq": None, "gemini": None}
+    ai_orchestrator.last_successful_provider = None
+    ai_orchestrator.last_successful_api_request = None
+    ai_orchestrator.last_failed_api_request = None
+
+    with patch("app.config.settings.GROQ_API_KEY", "gsk_fake_key"), patch(
+        "app.config.settings.GEMINI_API_KEY", "AIza_fake_key"
+    ), patch(
+        "app.services.diagnostics_service.groq_provider.ping",
+        return_value='{"status": "ok"}',
+    ), patch(
+        "app.services.diagnostics_service.gemini_provider.ping",
+        return_value='{"status": "ok"}',
+    ):
+        results = diagnostics_service.verify_configured_providers()
+        assert set(results.keys()) == {"groq", "gemini"}
+        assert results["groq"].success is True
+        assert results["gemini"].success is True
+
+        status_data = client.get("/api/ai/status").json()
+        assert status_data["api_verified"]["groq"] is True
+        assert status_data["api_verified"]["gemini"] is True
+        assert status_data["last_successful_provider"] == "groq"
+        assert status_data["last_successful_api_request"] is not None
+        assert status_data["last_failed_api_request"] is None
+        assert status_data["provider_latency_ms"]["groq"] >= 1
+        assert status_data["provider_latency_ms"]["gemini"] >= 1
+
+
+def test_verify_configured_providers_handles_partial_failure():
+    from app.services.diagnostics_service import diagnostics_service
+
+    ai_orchestrator.api_verified = {"groq": False, "gemini": False}
+    ai_orchestrator.provider_latency_ms = {"groq": None, "gemini": None}
+
+    with patch("app.config.settings.GROQ_API_KEY", "gsk_fake_key"), patch(
+        "app.config.settings.GEMINI_API_KEY", "AIza_fake_key"
+    ), patch(
+        "app.services.diagnostics_service.groq_provider.ping",
+        return_value='{"status": "ok"}',
+    ), patch(
+        "app.services.diagnostics_service.gemini_provider.ping",
+        side_effect=RuntimeError("Gemini 404"),
+    ):
+        results = diagnostics_service.verify_configured_providers()
+        assert results["groq"].success is True
+        assert results["gemini"].success is False
+
+        status_data = client.get("/api/ai/status").json()
+        assert status_data["api_verified"]["groq"] is True
+        assert status_data["api_verified"]["gemini"] is False
+        assert status_data["last_successful_provider"] == "groq"

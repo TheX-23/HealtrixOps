@@ -4,6 +4,7 @@ import { Activity, Cpu, Database, HardDrive, MemoryStick, Send, Server } from 'l
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { toast } from 'sonner';
 import { monitoringApi } from '@/api/monitoring';
+import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUptime } from '@/utils/format';
 import type { SeverityLevel } from '@/types/api';
@@ -20,9 +21,21 @@ export function Monitoring() {
   const [severity, setSeverity] = useState<SeverityLevel>('HIGH');
   const [message, setMessage] = useState('CPU utilization exceeded 90% threshold');
 
-  const { data: metrics, dataUpdatedAt } = useQuery({
+  const {
+    data: metrics,
+    dataUpdatedAt,
+    isLoading: metricsLoading,
+    error: metricsError,
+    refetch: refetchMetrics,
+  } = useQuery({
     queryKey: ['monitoring', 'metrics'],
     queryFn: monitoringApi.metrics,
+    refetchInterval: pollingIntervalMs,
+  });
+
+  const { data: monitorStatus } = useQuery({
+    queryKey: ['monitoring', 'status'],
+    queryFn: monitoringApi.status,
     refetchInterval: pollingIntervalMs,
   });
 
@@ -49,15 +62,26 @@ export function Monitoring() {
   const handleSendEvent = (e: React.FormEvent) => {
     e.preventDefault();
     eventMutation.mutate({
+      title: eventType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      description: message,
       source,
       event_type: eventType,
+      metric_name: eventType,
       severity,
       message,
       metrics: metrics
         ? { cpu_percent: metrics.cpu_percent, memory_percent: metrics.memory_percent }
         : undefined,
+      timestamp: new Date().toISOString(),
     });
   };
+
+  if (metricsError) {
+    return <ErrorState message={(metricsError as Error).message} onRetry={() => refetchMetrics()} />;
+  }
+  if (metricsLoading) {
+    return <LoadingSkeleton rows={4} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -77,6 +101,15 @@ export function Monitoring() {
           <div className="text-[#94A3B8] hidden sm:block">
             Last updated: {dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString() : '—'}
           </div>
+          {monitorStatus && (
+            <div className="text-[#94A3B8] hidden md:block">
+              Auto-Detect:{' '}
+              <span className={monitorStatus.running ? 'text-[#00E5A0]' : 'text-[#F59E0B]'}>
+                {monitorStatus.running ? 'Active' : monitorStatus.monitoring_enabled ? 'Idle' : 'Disabled'}
+              </span>{' '}
+              ({monitorStatus.total_incidents_created} created, {monitorStatus.total_deduplicated} deduped)
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 text-xs">
@@ -136,25 +169,32 @@ export function Monitoring() {
             </p>
           </div>
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={metricHistory}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1B3045" vertical={false} />
-                <XAxis dataKey="capturedAt" stroke="#94A3B8" fontSize={11} />
-                <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0A1929',
-                    borderColor: '#1B3045',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: '11px' }} />
-                <Line type="monotone" dataKey="cpu_percent" name="CPU %" stroke="#00E5FF" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="memory_percent" name="Memory %" stroke="#8B5CF6" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="disk_percent" name="Disk %" stroke="#00E5A0" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            {metricHistory.length === 0 ? (
+              <EmptyState
+                title="Collecting telemetry samples"
+                description="Metric history will appear as polling samples arrive."
+              />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={metricHistory}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1B3045" vertical={false} />
+                  <XAxis dataKey="capturedAt" stroke="#94A3B8" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0A1929',
+                      borderColor: '#1B3045',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Line type="monotone" dataKey="cpu_percent" name="CPU %" stroke="#00E5FF" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="memory_percent" name="Memory %" stroke="#8B5CF6" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="disk_percent" name="Disk %" stroke="#00E5A0" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 

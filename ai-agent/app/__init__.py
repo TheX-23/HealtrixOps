@@ -1,1 +1,1 @@
-"""HealtrixOps AI Agent Module (Member 3)."""
+"""HealtrixOps AI Agent Module."""

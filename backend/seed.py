@@ -24,6 +24,9 @@ def seed_demo_data(db: Session) -> bool:
         source="docker_monitor",
         category="INFRASTRUCTURE",
         severity="CRITICAL",
+        original_severity="CRITICAL",
+        effective_severity="CRITICAL",
+        is_seeded=1,
         status="AWAITING_APPROVAL",
         root_cause="Nginx reverse proxy container exited with status 137 (OOMKilled).",
         recommended_action="Execute controlled server container restart (SYS-001) and verify /health.",
@@ -152,6 +155,8 @@ def seed_demo_data(db: Session) -> bool:
         incident_id=inc1.id,
         runbook_name="Controlled Server Recovery",
         command="SYS-001",
+        execution_mode="seeded",
+        is_seeded=1,
         execution_status="AWAITING_APPROVAL",
         output="Pending administrator approval before container restart.",
     )
@@ -200,6 +205,7 @@ def seed_demo_data(db: Session) -> bool:
             requested_action="SYS-001: Controlled Server Recovery",
             risk_level="HIGH",
             approval_status="PENDING",
+            is_seeded=1,
             created_at=inc1.created_at + timedelta(minutes=5),
         ),
         Approval(
@@ -208,6 +214,7 @@ def seed_demo_data(db: Session) -> bool:
             requested_action="DB-001: Database Service Restart & Verification",
             risk_level="HIGH",
             approval_status="PENDING",
+            is_seeded=1,
             created_at=inc3.created_at + timedelta(minutes=3),
         ),
         Approval(

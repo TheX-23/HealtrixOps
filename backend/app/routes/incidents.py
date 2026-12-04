@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.auth import AuthContext, require_admin, require_operator
 from app.database import get_db
 from app.models.audit import AuditLog
 from app.schemas.common import ok
@@ -14,7 +15,7 @@ from app.services.incident_service import incident_service
 router = APIRouter(prefix="/api/incidents", tags=["Incidents"])
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(require_operator)])
 def list_incidents(
     severity: Optional[str] = Query(default=None),
     status_filter: Optional[str] = Query(default=None, alias="status"),
@@ -28,7 +29,7 @@ def list_incidents(
     return ok(data=data, message="Incidents retrieved successfully")
 
 
-@router.get("/{incident_id}")
+@router.get("/{incident_id}", dependencies=[Depends(require_operator)])
 def get_incident(incident_id: int, db: Session = Depends(get_db)):
     incident = incident_service.get_incident(db, incident_id)
     return ok(
@@ -38,8 +39,12 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def create_incident(payload: IncidentCreate, db: Session = Depends(get_db)):
-    incident = await incident_service.create_incident(db, payload)
+async def create_incident(
+    payload: IncidentCreate,
+    auth: AuthContext = Depends(require_operator),
+    db: Session = Depends(get_db),
+):
+    incident = await incident_service.create_incident(db, payload, actor=auth.actor)
     return ok(
         data=IncidentResponse.model_validate(incident).model_dump(mode="json"),
         message="Incident created successfully",
@@ -48,9 +53,14 @@ async def create_incident(payload: IncidentCreate, db: Session = Depends(get_db)
 
 @router.patch("/{incident_id}")
 async def update_incident(
-    incident_id: int, payload: IncidentUpdate, db: Session = Depends(get_db)
+    incident_id: int,
+    payload: IncidentUpdate,
+    auth: AuthContext = Depends(require_operator),
+    db: Session = Depends(get_db),
 ):
-    incident = await incident_service.update_incident(db, incident_id, payload)
+    incident = await incident_service.update_incident(
+        db, incident_id, payload, actor=auth.actor
+    )
     return ok(
         data=IncidentResponse.model_validate(incident).model_dump(mode="json"),
         message="Incident updated successfully",
@@ -58,12 +68,16 @@ async def update_incident(
 
 
 @router.delete("/{incident_id}")
-def delete_incident(incident_id: int, db: Session = Depends(get_db)):
-    incident_service.delete_incident(db, incident_id)
+def delete_incident(
+    incident_id: int,
+    auth: AuthContext = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    incident_service.delete_incident(db, incident_id, actor=auth.actor)
     return ok(data={"id": incident_id}, message="Incident deleted successfully")
 
 
-@router.get("/{incident_id}/audit-logs")
+@router.get("/{incident_id}/audit-logs", dependencies=[Depends(require_admin)])
 def get_incident_audit_logs(incident_id: int, db: Session = Depends(get_db)):
     incident_service.get_incident(db, incident_id)
     logs = (

@@ -44,13 +44,21 @@ backend/
 - **Member 3 (AI Engine):** Configure `AI_MODULE_URL` and set `USE_MOCK_AI=false` in `.env`.
 - **Member 4 (Monitoring & Docker Execution):** Post alerts to `POST /api/monitoring/events`, update executions via `PATCH /api/executions/{id}`, or set `EXECUTION_MODULE_URL` and `USE_MOCK_EXECUTION=false` in `.env`.
 
-## Security Controls
+## Security Controls & Demo Administrator Setup
 
-- All inputs validated via Pydantic schemas.
-- Parameterized queries via SQLAlchemy ORM (SQL injection protection).
-- Only predefined, registered runbook IDs (`SYS-001`, `CPU-001`, `DB-001`, `MEM-001`, `APP-001`) can be dispatched; arbitrary shell commands are rejected.
-- High-risk / approval-required runbooks are blocked in `AWAITING_APPROVAL` until explicitly approved via `POST /api/approvals/{id}/approve`.
-- Structured JSON logging and immutable `audit_logs` table.
+- Token-based RBAC (`AUTH_ENABLED=true`) configured via environment variables in `backend/.env`:
+  - `ADMIN_API_TOKEN` (`admin` role): required for approval decisions (`approve`/`reject`), incident deletion, and AI diagnostics (`/api/ai/test/*`), plus all operator/monitoring/executor operations.
+  - `OPERATOR_API_TOKEN` (`operator` role): incident/ticket creation & updates, runbook execution requests.
+  - `MONITORING_API_TOKEN` (`monitoring` role): `POST /api/monitoring/events`.
+  - `EXECUTOR_API_TOKEN` (`executor` role): `PATCH /api/executions/{id}` callbacks.
+- Pass tokens via `Authorization: Bearer <token>` or `X-API-Key: <token>`. Actor identity in audit logs and approvals is always derived from the authenticated server-side token, never from caller-supplied payload fields.
+- WebSocket `/ws/incidents` rejects tokens in URL query strings and authenticates via `Authorization` / `X-API-Key` headers or a browser-compatible first-message handshake (`{"type": "auth", "token": "<token>"}`) for `admin`/`operator` roles before joining the broadcast pool.
+- Only `/`, `/health`, `/api/health`, and OpenAPI docs (`/docs`, `/redoc`, `/openapi.json`) are intentionally public (minimal service/DB health only).
+- Audit logs are API-level append-only (`admin`-only read access, no update/delete endpoints, and `original_incident_id` preserved on incident deletion). Note: SQLite does not provide cryptographic tamper-resistance at the database file level.
+- All inputs validated via Pydantic schemas and SQLAlchemy ORM.
+- Only predefined, registered runbook IDs (`SYS-001`, `CPU-001`, `DB-001`, `MEM-001`, `APP-001`, `STORAGE-001`, `NET-001`) can be dispatched with validated parameters; arbitrary shell commands are rejected.
+- High-risk / approval-required runbooks are blocked in `AWAITING_APPROVAL` until explicitly approved by an `admin`.
+- Immutable `audit_logs` table preserved even when incidents are deleted.
 - Configurable CORS via `CORS_ORIGINS`.
 
 ## Running Tests

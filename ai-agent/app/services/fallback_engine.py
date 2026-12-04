@@ -9,12 +9,12 @@ class FallbackEngine:
     def analyze(self, request: IncidentAnalysisRequest) -> IncidentAnalysisResponse:
         text = f"{request.title} {request.description} {request.logs or ''}".lower()
         metrics = request.metrics or {}
-        cpu = float(metrics.get("cpu", 0) or 0)
-        memory = float(metrics.get("memory", 0) or 0)
-        disk = float(metrics.get("disk", 0) or 0)
+        cpu = float(metrics.get("cpu_usage_percent", metrics.get("cpu", 0)) or 0)
+        memory = float(metrics.get("memory_usage_percent", metrics.get("memory", 0)) or 0)
+        disk = float(metrics.get("disk_usage_percent", metrics.get("disk", 0)) or 0)
 
         # 1. High CPU Usage
-        if cpu > 90 or any(k in text for k in ("high cpu", "cpu utilization", "cpu spike")):
+        if cpu > 85 or any(k in text for k in ("high cpu", "cpu utilization", "cpu spike")):
             evidence = []
             if cpu > 90:
                 evidence.append(f"CPU utilization is {cpu}% (>90% threshold)")
@@ -104,6 +104,23 @@ class FallbackEngine:
                 risk_level="MEDIUM",
                 requires_approval=True,
                 explanation="Rule-based fallback detected storage capacity exhaustion.",
+                provider="rule_based",
+                fallback_used=True,
+            )
+
+        # 6. Network Connectivity Failure
+        if any(k in text for k in ("dns", "network", "packet loss", "gateway", "port unreachable")):
+            return IncidentAnalysisResponse(
+                category="NETWORK",
+                severity="HIGH",
+                confidence=0.78,
+                root_cause="Probable DNS resolution or network port reachability failure.",
+                evidence=["Network connectivity indicators detected in incident description/logs"],
+                recommended_action="Run network connectivity diagnostics (NET-001).",
+                runbook_id="NET-001",
+                risk_level="LOW",
+                requires_approval=False,
+                explanation="Rule-based fallback matched network connectivity failure indicators.",
                 provider="rule_based",
                 fallback_used=True,
             )
