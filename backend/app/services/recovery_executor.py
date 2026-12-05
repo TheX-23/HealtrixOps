@@ -25,6 +25,8 @@ class RecoveryExecutor:
         ] = {
             "docker_restart_server": self._handle_restart_service,
             "docker_restart_app_service": self._handle_restart_service,
+            "mitigate_high_cpu_process": self._handle_mitigate_cpu,
+            "docker_restart_database": self._handle_restart_db,
             "flush_memory_cache": self._handle_flush_cache,
             "cleanup_disk_storage": self._handle_cleanup_storage,
             "diagnose_network_connectivity": self._handle_network_diagnostic,
@@ -46,6 +48,26 @@ class RecoveryExecutor:
         return {
             "execution_status": "SUCCESS",
             "output": f"[ISOLATED DEMO] Restarted '{target_id}' cleanly (grace_period={params.get('grace_period_seconds', 5)}s).",
+        }
+
+    async def _handle_mitigate_cpu(self, target_id: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        cpu_after = demo_env.mitigate_worker_cpu(target_id)
+        return {
+            "execution_status": "SUCCESS",
+            "output": f"[ISOLATED DEMO] Recycled demo worker '{target_id}'; current cpu_usage_percent={cpu_after:.1f}%.",
+        }
+
+    async def _handle_restart_db(self, target_id: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        ok = demo_env.restart_db(target_id)
+        if not ok:
+            return {
+                "execution_status": "FAILED",
+                "output": f"Isolated demo database '{target_id}' not found.",
+                "error_reason": "TARGET_NOT_FOUND",
+            }
+        return {
+            "execution_status": "SUCCESS",
+            "output": f"[ISOLATED DEMO] Restarted isolated database '{target_id}' cleanly.",
         }
 
     async def _handle_flush_cache(self, target_id: str, params: Dict[str, Any]) -> Dict[str, Any]:
@@ -75,7 +97,10 @@ class RecoveryExecutor:
                 "error_reason": "PORT_NOT_ALLOWLISTED",
                 "output": f"Port {port} is not allowlisted for target '{target_id}'.",
             }
-        healthy = demo_env.service_healthy.get(target_id, True)
+        if target_id in demo_env.db_ready:
+            healthy = demo_env.db_ready[target_id]
+        else:
+            healthy = demo_env.service_healthy.get(target_id, True)
         return {
             "execution_status": "SUCCESS",
             "is_diagnostic": True,

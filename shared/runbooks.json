@@ -69,8 +69,8 @@
       "name": "High CPU Process Mitigation",
       "category": "COMPUTE",
       "supported_categories": ["COMPUTE", "PERFORMANCE"],
-      "action_kind": "unsupported",
-      "real_execution_supported": false,
+      "action_kind": "remediation",
+      "real_execution_supported": true,
       "description": "Identify CPU-consuming demo worker and apply controlled mitigation (host processes excluded).",
       "preconditions": ["Target is an isolated demo worker", "Sustained CPU utilization above threshold"],
       "applicable_targets": ["demo-worker"],
@@ -110,7 +110,7 @@
         "failure_condition": "cpu_usage_percent >= 85.0"
       },
       "failure_handling": "Escalate to engineering for thread-dump inspection",
-      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Real worker mitigation not enabled without isolated container"}
+      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Scoped exclusively to isolated demo worker target; host processes excluded"}
     },
     {
       "id": "DB-001",
@@ -118,8 +118,8 @@
       "name": "Database Service Restart & Verification",
       "category": "DATABASE",
       "supported_categories": ["DATABASE"],
-      "action_kind": "unsupported",
-      "real_execution_supported": false,
+      "action_kind": "remediation",
+      "real_execution_supported": true,
       "description": "Restart isolated demo database service and run read-only readiness verification.",
       "preconditions": ["Target is an isolated demo database", "Database readiness probe failed"],
       "applicable_targets": ["demo-db"],
@@ -159,7 +159,7 @@
         "failure_condition": "Database refuses connections or readiness query fails"
       },
       "failure_handling": "Keep incident open and alert DBA on-call",
-      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Real DB container restart disabled unless isolated DB container is configured"}
+      "rollback_metadata": {"supported": false, "idempotent": false, "note": "Database restart is state-changing and scoped exclusively to isolated demo database"}
     },
     {
       "id": "MEM-001",

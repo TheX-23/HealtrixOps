@@ -41,7 +41,14 @@ class VerificationService:
         if procedure == "metric_threshold_check":
             if target_id in demo_env.cache_memory_percent:
                 return demo_env.cache_memory_percent[target_id]
+            if target_id in demo_env.worker_cpu_percent:
+                return demo_env.worker_cpu_percent[target_id]
             return None
+
+        if procedure == "db_readiness_probe":
+            if target_id not in demo_env.db_ready:
+                return None
+            return 1.0 if demo_env.db_ready[target_id] else 0.0
 
         if procedure == "demo_storage_check":
             if target_id in demo_env.storage_usage_percent:
@@ -51,6 +58,8 @@ class VerificationService:
         if procedure == "port_reachability_probe":
             if target_id in demo_env.service_healthy:
                 return 1.0 if demo_env.service_healthy[target_id] else 0.0
+            if target_id in demo_env.db_ready:
+                return 1.0 if demo_env.db_ready[target_id] else 0.0
             return None
 
         return None

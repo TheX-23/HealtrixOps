@@ -328,3 +328,118 @@ def test_preliminary_negative_path_verification_failure_and_net_port_restriction
     ).json()["data"]
     assert net_ex["execution_status"] == "FAILED"
     assert net_ex["error_reason"] == "PORT_NOT_ALLOWLISTED"
+
+
+def test_cpu001_and_db001_isolated_demo_recovery_and_verification(
+    client, test_db, operator_headers, admin_headers, monkeypatch
+):
+    demo_env.reset()
+    monkeypatch.setattr(settings, "RECOVERY_MODE", "isolated_demo")
+    monkeypatch.setattr(settings, "USE_MOCK_EXECUTION", False)
+    monkeypatch.setattr(settings, "RECOVERY_KILL_SWITCH", False)
+
+    # 1. CPU-001 on demo-worker: approval-gated isolated mitigation + CPU verification -> RESOLVED
+    demo_env.inject_worker_cpu("demo-worker", 96.0)
+    inc_cpu = client.post(
+        "/api/incidents",
+        json={
+            "title": "Demo Worker High CPU",
+            "description": "Worker CPU at 96%",
+            "monitored_target": "demo-worker",
+            "severity": "MEDIUM",
+            "auto_analyze": False,
+        },
+        headers=operator_headers,
+    ).json()["data"]
+    ex_cpu = client.post(
+        "/api/runbooks/execute",
+        json={"incident_id": inc_cpu["id"], "runbook_id": "CPU-001", "parameters": {"target_service": "demo-worker"}},
+        headers=operator_headers,
+    ).json()["data"]
+    assert ex_cpu["execution_status"] == "AWAITING_APPROVAL"
+    app_cpu_id = [
+        a for a in client.get("/api/approvals?status=PENDING", headers=operator_headers).json()["data"]
+        if a["execution_id"] == ex_cpu["id"]
+    ][0]["id"]
+    res_cpu = client.post(
+        f"/api/approvals/{app_cpu_id}/approve",
+        json={"comment": "Reviewed the isolated demo recovery"},
+        headers=admin_headers,
+    )
+    assert res_cpu.status_code == 200
+    assert res_cpu.json()["data"]["approval_status"] == "APPROVED"
+    assert demo_env.worker_cpu_percent["demo-worker"] < 85.0
+    assert client.get(f"/api/incidents/{inc_cpu['id']}", headers=operator_headers).json()["data"]["status"] == "RESOLVED"
+
+    # Host target remains blocked for CPU-001
+    bad_cpu = client.post(
+        "/api/runbooks/execute",
+        json={"incident_id": inc_cpu["id"], "runbook_id": "CPU-001", "parameters": {"target_service": "host"}},
+        headers=operator_headers,
+    )
+    assert bad_cpu.status_code == 422
+
+    # 2. DB-001 on demo-db: approval-gated isolated restart + readiness verification -> RESOLVED
+    demo_env.inject_db_failure("demo-db")
+    inc_db = client.post(
+        "/api/incidents",
+        json={
+            "title": "Demo DB Down",
+            "description": "Readiness probe failing",
+            "monitored_target": "demo-db",
+            "severity": "HIGH",
+            "auto_analyze": False,
+        },
+        headers=operator_headers,
+    ).json()["data"]
+    ex_db = client.post(
+        "/api/runbooks/execute",
+        json={"incident_id": inc_db["id"], "runbook_id": "DB-001", "parameters": {"target_service": "demo-db"}},
+        headers=operator_headers,
+    ).json()["data"]
+    assert ex_db["execution_status"] == "AWAITING_APPROVAL"
+    app_db_id = [
+        a for a in client.get("/api/approvals?status=PENDING", headers=operator_headers).json()["data"]
+        if a["execution_id"] == ex_db["id"]
+    ][0]["id"]
+    res_db = client.post(
+        f"/api/approvals/{app_db_id}/approve",
+        json={"comment": "Reviewed the isolated demo recovery"},
+        headers=admin_headers,
+    )
+    assert res_db.status_code == 200
+    assert res_db.json()["data"]["approval_status"] == "APPROVED"
+    assert demo_env.db_ready["demo-db"] is True
+    assert client.get(f"/api/incidents/{inc_db['id']}", headers=operator_headers).json()["data"]["status"] == "RESOLVED"
+
+    # 3. Negative path: DB-001 execution succeeds but DB stays unready -> verification FAILS
+    demo_env.inject_db_failure("demo-db")
+    inc_db_fail = client.post(
+        "/api/incidents",
+        json={
+            "title": "Demo DB Still Down",
+            "description": "DB remains unready after restart",
+            "monitored_target": "demo-db",
+            "severity": "HIGH",
+            "auto_analyze": False,
+        },
+        headers=operator_headers,
+    ).json()["data"]
+    with patch("app.services.recovery_executor.demo_env.restart_db", return_value=True):
+        ex_db_fail = client.post(
+            "/api/runbooks/execute",
+            json={"incident_id": inc_db_fail["id"], "runbook_id": "DB-001", "parameters": {"target_service": "demo-db"}},
+            headers=operator_headers,
+        ).json()["data"]
+        app_fail_id = [
+            a for a in client.get("/api/approvals?status=PENDING", headers=operator_headers).json()["data"]
+            if a["execution_id"] == ex_db_fail["id"]
+        ][0]["id"]
+        assert client.post(
+            f"/api/approvals/{app_fail_id}/approve",
+            json={"comment": "Reviewed the isolated demo recovery"},
+            headers=admin_headers,
+        ).status_code == 200
+    inc_db_after = client.get(f"/api/incidents/{inc_db_fail['id']}", headers=operator_headers).json()["data"]
+    assert inc_db_after["status"] == "FAILED"
+    assert inc_db_after["resolved_at"] is None

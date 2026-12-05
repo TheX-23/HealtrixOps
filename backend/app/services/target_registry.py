@@ -43,6 +43,12 @@ class IsolatedDemoEnvironment:
         self.storage_usage_percent: Dict[str, float] = {
             "demo-storage": 45.0,
         }
+        self.worker_cpu_percent: Dict[str, float] = {
+            "demo-worker": 32.0,
+        }
+        self.db_ready: Dict[str, bool] = {
+            "demo-db": True,
+        }
         # Clean demo storage temp dir safely
         for item in self._storage_root.iterdir():
             if item.is_file() and not item.is_symlink():
@@ -98,6 +104,26 @@ class IsolatedDemoEnvironment:
         self.storage_usage_percent[target_id] = 40.0
         return removed
 
+    def inject_worker_cpu(self, target_id: str, percent: float = 95.0) -> None:
+        if target_id in self.worker_cpu_percent:
+            self.worker_cpu_percent[target_id] = percent
+
+    def mitigate_worker_cpu(self, target_id: str) -> float:
+        if target_id not in self.worker_cpu_percent:
+            raise ValueError(f"Unknown demo worker target '{target_id}'")
+        self.worker_cpu_percent[target_id] = 28.0
+        return self.worker_cpu_percent[target_id]
+
+    def inject_db_failure(self, target_id: str) -> None:
+        if target_id in self.db_ready:
+            self.db_ready[target_id] = False
+
+    def restart_db(self, target_id: str) -> bool:
+        if target_id not in self.db_ready:
+            return False
+        self.db_ready[target_id] = True
+        return True
+
 
 class TrustedTargetRegistry:
     """Authoritative registry mapping canonical target IDs to allowed operations."""
@@ -152,20 +178,21 @@ class TrustedTargetRegistry:
                 target_id="demo-worker",
                 target_type="worker",
                 classification="demo",
-                execution_eligible=False,
+                execution_eligible=True,
                 enabled=True,
-                allowed_operations=frozenset(),
+                allowed_operations=frozenset({"mitigate_high_cpu_process"}),
                 health_check_type="metric_threshold_check",
             ),
             "demo-db": TrustedTarget(
                 target_id="demo-db",
                 target_type="database",
                 classification="demo",
-                execution_eligible=False,
+                execution_eligible=True,
                 enabled=True,
-                allowed_operations=frozenset(),
+                allowed_operations=frozenset({"docker_restart_database", "diagnose_network_connectivity"}),
                 health_check_type="db_readiness_probe",
                 port=5432,
+                allowed_ports=frozenset({5432}),
             ),
             "host": TrustedTarget(
                 target_id="host",
