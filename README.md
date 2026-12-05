@@ -12,6 +12,18 @@ Our solution aims to automate this process using an intelligent AI agent that mo
 
 Unlike traditional monitoring systems that simply generate alerts, our agent focuses on **end-to-end incident resolution and automated recovery**.
 
+## Installation
+
+```powershell
+# 1. Install all Python dependencies (backend + ai-agent) from the root folder
+Set-Location d:\Programs\HealtrixOps
+pip install -r requirements.txt
+
+# 2. Install frontend Node.js dependencies
+Set-Location d:\Programs\HealtrixOps\frontend
+npm install
+```
+
 ## 🎯 Key Features
 
 - **Real-Time Monitoring:** Monitor CPU usage, memory consumption, server health, and application status.
