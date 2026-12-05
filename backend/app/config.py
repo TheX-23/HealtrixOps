@@ -63,6 +63,9 @@ class Settings:
     EXECUTOR_API_TOKEN: str = os.getenv("EXECUTOR_API_TOKEN", "").strip()
     AI_ADMIN_DIAGNOSTICS_TOKEN: str = os.getenv("AI_ADMIN_DIAGNOSTICS_TOKEN", "").strip()
 
+    MONITORING_FILESYSTEM: str = os.getenv("MONITORING_FILESYSTEM", os.path.abspath(os.sep))
+    MONITORING_SCOPE: str = os.getenv("MONITORING_SCOPE", "Backend runtime")
+
     # Monitoring & Auto-Detection Policies
     MONITORING_ENABLED: bool = os.getenv("MONITORING_ENABLED", "true").lower() == "true"
     MONITORING_INTERVAL_SECONDS: float = float(os.getenv("MONITORING_INTERVAL_SECONDS", "15.0"))

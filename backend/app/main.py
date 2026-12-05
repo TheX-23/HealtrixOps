@@ -23,9 +23,9 @@ from app.models import chat as _chat_models  # noqa: F401
 from app.routes import (
     ai,
     analytics,
+    chat,
     approvals,
     auth,
-    chat,
     executions,
     incidents,
     monitoring,

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { incidentsApi } from '@/api/incidents';
 import { executionsApi } from '@/api/executions';
 import { ticketsApi } from '@/api/tickets';
+import { RunbookExecutionDialog } from '@/components/common/RunbookExecutionDialog';
 import { runbooksApi } from '@/api/runbooks';
 import { SeverityBadge, StatusBadge, RiskBadge } from '@/components/common/Badges';
 import { ErrorState, LoadingSkeleton } from '@/components/common/StateViews';
@@ -13,10 +14,10 @@ import { useAppStore } from '@/store/useAppStore';
 import { formatTimestamp, safeStringify } from '@/utils/format';
 
 export function IncidentDetails() {
+  const admin = useAppStore((state) => state.authRole === "admin");
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const authRole = useAppStore((s) => s.authRole);
   const [newStatus, setNewStatus] = useState('');
 
   const {
@@ -30,10 +31,10 @@ export function IncidentDetails() {
     enabled: Boolean(id),
   });
 
-  const { data: auditLogs } = useQuery({
+  const { data: auditLogs, error: auditError } = useQuery({
     queryKey: ['incident-audit', id],
     queryFn: () => incidentsApi.auditLogs(id!),
-    enabled: Boolean(id) && authRole === 'admin',
+    enabled: admin && Boolean(id),
   });
 
   const { data: recommendedRunbook } = useQuery({
@@ -62,15 +63,12 @@ export function IncidentDetails() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const executeMutation = useMutation({
-    mutationFn: runbooksApi.execute,
-    onSuccess: () => {
-      toast.success('Runbook execution triggered');
-      queryClient.invalidateQueries({ queryKey: ['executions'] });
-      queryClient.invalidateQueries({ queryKey: ['approvals'] });
-      queryClient.invalidateQueries({ queryKey: ['incident', id] });
-    },
-    onError: (err: Error) => toast.error(err.message),
+  const [showRunbook, setShowRunbook] = useState(false);
+  const recommendation = incident?.recommended_runbook_id;
+  const runbook = useQuery({
+    queryKey: ['runbooks', recommendation],
+    queryFn: () => runbooksApi.get(recommendation!),
+    enabled: showRunbook && Boolean(recommendation),
   });
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
@@ -81,8 +79,20 @@ export function IncidentDetails() {
   const relatedExecutions = (executions || []).filter((e) => e.incident_id === incident.id);
   const relatedTickets = (tickets || []).filter((t) => t.incident_id === incident.id);
 
+  const detected = incident.first_seen_at || incident.created_at;
+  const elapsed = incident.resolved_at ? Date.parse(incident.resolved_at) - Date.parse(detected) : null;
   return (
     <div className="space-y-6">
+      <section className="glass-card rounded-2xl p-4" aria-label="Incident timeline">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[
+            ['Affected infrastructure', incident.monitored_target || 'Unavailable'],
+            ['Detected', formatTimestamp(detected)],
+            ['Analyzed', formatTimestamp(incident.analyzed_at)],
+            ['Time to resolution', elapsed !== null && Number.isFinite(elapsed) && elapsed >= 0 ? (elapsed / 60000).toFixed(1) + ' min' : '?'],
+          ].map(([label, value]) => <div key={label}><p className="text-xs text-slate-400">{label}</p><p className="mt-1 text-sm">{value}</p></div>)}
+        </div>
+      </section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => navigate('/incidents')}
@@ -105,30 +115,20 @@ export function IncidentDetails() {
             <option value="ANALYZING">ANALYZING</option>
             <option value="DIAGNOSED">DIAGNOSED</option>
             <option value="AWAITING_APPROVAL">AWAITING APPROVAL</option>
+            <option value="AWAITING_VERIFICATION">AWAITING VERIFICATION</option>
             <option value="EXECUTING">EXECUTING</option>
-            <option value="AWAITING_VERIFICATION" disabled>
-              AWAITING VERIFICATION
-            </option>
-            <option value="RESOLVED" disabled>
-              RESOLVED (Requires Verification)
-            </option>
+            <option value="RESOLVED">RESOLVED</option>
             <option value="FAILED">FAILED</option>
           </select>
 
           {incident.recommended_runbook_id && (
             <button
-              onClick={() =>
-                executeMutation.mutate({
-                  incident_id: incident.id,
-                  runbook_id: incident.recommended_runbook_id!,
-                  requested_by: 'sre_operator',
-                })
-              }
-              disabled={executeMutation.isPending}
+              onClick={() => setShowRunbook(true)}
+              disabled={Boolean(incident.is_seeded) || (showRunbook && runbook.isLoading)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#00E5FF] text-[#030B17] text-xs font-semibold cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
-              Run {incident.recommended_runbook_id}
+              {showRunbook && runbook.isLoading ? 'Loading runbook?' : 'Run ' + incident.recommended_runbook_id}
             </button>
           )}
         </div>
@@ -257,7 +257,9 @@ export function IncidentDetails() {
             <Clock className="w-4 h-4 text-[#8B5CF6]" />
             <h3 className="text-sm font-semibold text-[#F1F5F9]">Audit Timeline</h3>
           </div>
-          {!auditLogs || auditLogs.length === 0 ? (
+          {!admin ? <p className="text-xs text-slate-400">Administrator access is required for audit history.</p> : auditError ? (
+            <p className="text-xs text-rose-300">{auditError.message}</p>
+          ) : !auditLogs || auditLogs.length === 0 ? (
             <p className="text-xs text-[#94A3B8]">No audit entries.</p>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -274,6 +276,12 @@ export function IncidentDetails() {
           )}
         </div>
       </div>
+      {showRunbook && runbook.data && (
+        <RunbookExecutionDialog runbook={runbook.data} incident={incident} onClose={() => setShowRunbook(false)} />
+      )}
+      {showRunbook && runbook.error && (
+        <ErrorState message={runbook.error.message} onRetry={() => runbook.refetch()} />
+      )}
     </div>
   );
 }

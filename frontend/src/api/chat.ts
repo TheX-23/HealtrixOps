@@ -1,4 +1,4 @@
-import { apiClient, unwrap } from './client';
+import { apiClient, isLocalHostUrl, unwrap } from './client';
 import { useAppStore } from '@/store/useAppStore';
 import type { ApiEnvelope } from '@/types/api';
 
@@ -77,18 +77,20 @@ export const chatApi = {
     },
     signal?: AbortSignal
   ) {
-    const baseUrl = useAppStore.getState().apiBaseUrl.replace(/\/+$/, '');
-    const authToken = useAppStore.getState().authToken;
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'X-Session-ID': getSessionId(),
-    };
-    if (authToken) {
-      headers['Authorization'] = `Bearer ${authToken}`;
+    const { apiBaseUrl, authToken } = useAppStore.getState();
+    const baseUrl = apiBaseUrl.replace(/\/+$/, '');
+    if (!authToken) throw new Error('Sign in to use Copilot.');
+    if (!isLocalHostUrl(baseUrl) && !baseUrl.startsWith('https://')) {
+      throw new Error('HTTPS is required for non-local backend API connections.');
     }
     const res = await fetch(`${baseUrl}/api/chat/stream`, {
       method: 'POST',
-      headers,
+      redirect: 'error',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + authToken,
+        'X-Session-ID': getSessionId(),
+      },
       body: JSON.stringify(payload),
       signal,
     });

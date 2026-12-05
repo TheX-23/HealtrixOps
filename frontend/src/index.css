@@ -91,3 +91,94 @@
     transition-duration: 0.01ms !important;
   }
 }
+.telemetry-cluster { min-width: 0; }
+.telemetry-cluster-meta {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
+  margin-bottom: .55rem; color: #94A3B8; font-size: .72rem; font-variant-numeric: tabular-nums;
+}
+.telemetry-instrument {
+  min-width: 0; padding: .85rem .9rem; border: 1px solid #252D32; border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 58%, color-mix(in srgb,var(--instrument-tone) 9%,transparent),transparent 67%),
+    linear-gradient(155deg,#151B1E,#0B0F12 63%);
+  box-shadow: inset 0 1px #ffffff0a, 0 12px 25px #0005;
+  animation: workspace-enter .36s both;
+}
+.telemetry-instrument:nth-child(2) { animation-delay: 35ms; }
+.telemetry-instrument:nth-child(3) { animation-delay: 70ms; }
+.telemetry-instrument:nth-child(4) { animation-delay: 105ms; }
+.telemetry-instrument header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; }
+.telemetry-instrument h3 { font-size: .72rem; font-weight: 650; }
+.instrument-status {
+  font: 600 .62rem/1.3 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .05em;
+  border: 1px solid color-mix(in srgb,var(--instrument-tone) 36%,#252D32);
+  color: var(--instrument-tone); padding: .16rem .4rem; border-radius: 4px;
+}
+[data-alert=true] .instrument-status { animation: signal-pulse 1.9s ease-in-out infinite; }
+.instrument-dial { margin: .2rem auto .1rem; width: min(100%, 188px); position: relative; }
+.instrument-dial svg { display: block; width: 100%; overflow: visible; }
+.instrument-dial output {
+  position: absolute; bottom: 10%; left: 0; right: 0; text-align: center; color: #F1F5F9;
+  font: 700 1.57rem/1 ui-monospace, monospace; font-variant-numeric: tabular-nums;
+}
+.instrument-dial output small { font-size: .62em; color: var(--instrument-tone); margin-left: .15em; }
+.instrument-dial svg text { fill: #A8B6C9; font: 7px ui-monospace, monospace; }
+.instrument-track,.instrument-arc,.uptime-track,.uptime-ring,.uptime-orbit { fill: none; }
+.instrument-track { stroke: #293339; stroke-width: 4; }
+.instrument-arc {
+  stroke: var(--instrument-tone); stroke-width: 4; stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--instrument-tone));
+  transition: stroke-dashoffset .6s cubic-bezier(.22,1,.36,1), stroke .3s;
+}
+.instrument-tick { stroke: #4A5A64; stroke-width: .8; }
+.instrument-tick-major { stroke: #9EADB6; stroke-width: 1.15; }
+.instrument-needle {
+  fill: #F1F5F9; transform-origin: 90px 78px; transform-box: view-box;
+  transition: transform .6s cubic-bezier(.22,1,.36,1);
+}
+.instrument-pivot { fill: var(--instrument-tone); stroke: #f1f5f9; stroke-width: 1; }
+.telemetry-instrument > p { text-align: center; color: #A8B6C9; font-size: .66rem; line-height: 1.35; overflow-wrap: anywhere; }
+.uptime-instrument { --instrument-tone: #64748B; }
+.uptime-instrument[data-live=true] { --instrument-tone: #10B981; }
+.uptime-track { stroke: #253635; stroke-width: 1; }
+.uptime-ring { stroke: var(--instrument-tone); opacity: .58; stroke-width: 2; }
+.uptime-orbit { stroke: var(--instrument-tone); stroke-width: 2; transform-origin: 90px 67px; transform-box: view-box; }
+.uptime-instrument[data-live=true] .uptime-orbit { animation: instrument-orbit 18s linear infinite; }
+.uptime-digits {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: .2rem;
+  align-items: center; color: #F1F5F9; font: 700 .86rem ui-monospace, monospace; font-variant-numeric: tabular-nums;
+}
+.uptime-digits small { color: #A8B6C9; font-size: .52rem; font-weight: 500; }
+@keyframes instrument-orbit { to { transform: rotate(1turn); } }
+@keyframes signal-pulse { 50% { box-shadow: 0 0 12px #ef444465; } }
+@keyframes workspace-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.workspace-page { min-width: 0; animation: workspace-fade .25s backwards; }
+.workspace-heading {
+  display: flex; align-items: center; gap: .9rem; min-width: 0;
+  border-bottom: 1px solid #252D32; padding: .25rem 0 1rem; margin-bottom: 1.25rem;
+}
+.workspace-heading-icon {
+  display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 11px;
+  color: var(--workspace-accent); border: 1px solid color-mix(in srgb,var(--workspace-accent) 32%,#252D32);
+  background: color-mix(in srgb,var(--workspace-accent) 10%,#101416);
+}
+.workspace-heading h2 { font-size: clamp(1.2rem, 2vw, 1.6rem); line-height: 1.25; font-weight: 650; letter-spacing: -.025em; }
+.workspace-heading p { color: #A8B6C9; font-size: .78rem; margin-top: .18rem; }
+.workspace-page input:not([type=checkbox]):not([type=radio]),.workspace-page select,.workspace-page textarea,.workspace-control {
+  max-width: 100%; border: 1px solid #354047; background-color: #0B0F12; border-radius: .6rem;
+  color: #F1F5F9; padding-block: .42rem; font-size: .75rem; transition: border-color .18s;
+}
+.workspace-page select,.workspace-control,.workspace-page input:not([class]) { padding-inline: .65rem; }
+.workspace-page :is(button,a,input,textarea,select,summary):focus-visible,.workspace-auth :is(input,button):focus-visible {
+  outline: 2px solid #22D3EE; outline-offset: 3px;
+}
+.workspace-page .glass-card { min-width: 0; background: linear-gradient(145deg,#14191C,#0B0F12 72%); }
+.workspace-page thead { background: #161B1F; color: #A8B6C9; }
+.workspace-page tbody tr:hover { background: #22d3ee08; }
+.workspace-auth { border-color: #354047; background: radial-gradient(ellipse at 25% 0%, #16404a66,transparent 53%),#101416; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-page,.telemetry-instrument,.uptime-orbit,.instrument-status { animation: none !important; }
+}
+.workspace-page [data-processing=true] { animation: active-stage 1.8s ease-in-out infinite; }
+@keyframes active-stage { 50% { box-shadow: inset 0 0 12px #f59e0b38; } }
+
+@keyframes workspace-fade { from { opacity: 0; } to { opacity: 1; } }

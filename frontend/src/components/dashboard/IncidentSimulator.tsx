@@ -1,7 +1,10 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Cpu, Database, Flame, ServerCrash } from 'lucide-react';
 import { toast } from 'sonner';
+import { incidentsApi } from '@/api/incidents';
+import { executionsApi } from '@/api/executions';
 import { monitoringApi } from '@/api/monitoring';
 import { ConfirmDialog } from '@/components/common/StateViews';
 import type { SeverityLevel } from '@/types/api';
@@ -56,20 +59,34 @@ const SCENARIOS: Scenario[] = [
 
 export function IncidentSimulator() {
   const queryClient = useQueryClient();
+  const [recent, setRecent] = useState<number | null>(null);
+  const incident = useQuery({
+    queryKey: ['incident', String(recent ?? '')],
+    queryFn: () => incidentsApi.get(recent!),
+    enabled: recent !== null,
+    refetchInterval: recent === null ? false : 5000,
+  });
+  const executions = useQuery({
+    queryKey: ['executions'],
+    queryFn: executionsApi.list,
+    enabled: recent !== null,
+    refetchInterval: recent === null ? false : 5000,
+  });
+  const execution = executions.data?.find((entry) => entry.incident_id === recent);
   const [confirmTarget, setConfirmTarget] = useState<Scenario | null>(null);
 
   const triggerMutation = useMutation({
     mutationFn: (s: Scenario) =>
       monitoringApi.sendEvent({
-        event_type: s.id,
-        title: `[Simulation] ${s.title}`,
+        title: s.title,
         description: s.description,
-        source: `simulation:${s.source}`,
+        source: s.source,
         severity: s.severity,
         logs: s.logs,
         metrics: s.metrics,
       }),
-    onSuccess: (_, s) => {
+    onSuccess: (created, s) => {
+      setRecent(created.id);
       toast.success(`Simulated "${s.title}" — AI triage triggered`);
       queryClient.invalidateQueries({ queryKey: ['incidents'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
@@ -90,7 +107,7 @@ export function IncidentSimulator() {
             Live Incident Simulator
           </h2>
         </div>
-        <span className="text-[11px] text-[#94A3B8]">Controlled Demo Triggers</span>
+        <span className="text-[11px] text-[#94A3B8]">Synthetic monitoring inputs</span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -113,18 +130,24 @@ export function IncidentSimulator() {
                 disabled={triggerMutation.isPending}
                 className="w-full py-1.5 px-3 rounded-lg bg-[#161D2D] hover:bg-[#1E293B] border border-slate-700/70 text-[11px] font-semibold text-[#F8FAFC] transition-colors cursor-pointer disabled:opacity-50"
               >
-                Trigger Scenario
+                Submit Test Alert
               </button>
             </div>
           );
         })}
       </div>
 
+      {recent !== null && <section className="rounded-xl border border-[#252D32] p-4 text-xs space-y-2" aria-label="Scenario outcome">
+        <Link to={'/incidents/' + recent} className="font-semibold text-cyan-300">Incident #{recent}</Link>
+        <p>{incident.error ? incident.error.message : incident.data?.status ?? 'Retrieving incident status?'}</p>
+        {incident.data?.root_cause && <p className="text-slate-300">{incident.data.root_cause}</p>}
+        {execution && <p>Runbook {execution.runbook_id} ? {execution.status} ? {execution.verification_status ?? 'Verification unavailable'}</p>}
+      </section>}
       <ConfirmDialog
         open={Boolean(confirmTarget)}
         title={`Trigger "${confirmTarget?.title}"?`}
         description={`This will send a controlled ${confirmTarget?.severity} monitoring event to the backend and initiate autonomous AI triage.`}
-        confirmLabel="Trigger Failure"
+        confirmLabel="Submit Test Alert"
         destructive
         loading={triggerMutation.isPending}
         onConfirm={() => confirmTarget && triggerMutation.mutate(confirmTarget)}

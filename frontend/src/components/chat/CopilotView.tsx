@@ -18,6 +18,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ApiError } from '@/api/client';
 import { chatApi, type ChatMessage } from '@/api/chat';
 import { cn } from '@/utils/format';
 
@@ -40,10 +41,13 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const { data: conversations } = useQuery({
+  const { data: conversations, error: conversationError } = useQuery({
     queryKey: ['chat', 'conversations'],
     queryFn: chatApi.listConversations,
+    retry: (count, error) => count < 1 && !(error instanceof ApiError && error.status === 404),
   });
+
+  const chatUnavailable = conversationError instanceof ApiError && conversationError.status === 404;
 
   const { data: loadedMessages } = useQuery({
     queryKey: ['chat', 'messages', activeConvId],
@@ -83,7 +87,7 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
 
   const sendPrompt = async (promptText: string) => {
     const trimmed = promptText.trim();
-    if (!trimmed || streaming) return;
+    if (!trimmed || streaming || chatUnavailable) return;
 
     setErrorMsg(null);
     setInput('');
@@ -369,9 +373,9 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
             ))
           )}
 
-          {errorMsg && (
+          {(errorMsg || chatUnavailable) && (
             <div className="p-3 rounded-xl bg-[#FF4757]/10 border border-[#FF4757]/40 text-xs text-[#FF4757] flex items-center justify-between gap-3">
-              <span>{errorMsg}</span>
+              <span>{chatUnavailable ? 'This backend does not provide the Copilot chat API.' : errorMsg}</span>
               <button
                 onClick={handleRegenerate}
                 className="px-2.5 py-1 rounded-lg bg-[#FF4757]/20 text-[#F1F5F9] hover:bg-[#FF4757]/30 cursor-pointer shrink-0"
@@ -396,7 +400,7 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask HealtrixOps AI Copilot anything..."
-            disabled={streaming}
+            disabled={streaming || chatUnavailable}
             className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0A1929] border border-[#1B3045] text-xs text-[#F1F5F9] placeholder:text-[#94A3B8]/70 focus:outline-none focus:border-[#00E5FF]/60"
           />
           {streaming ? (
@@ -411,7 +415,7 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
           ) : (
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={!input.trim() || chatUnavailable}
               className="p-2.5 rounded-xl bg-[#00E5FF] hover:bg-[#00E5FF]/90 disabled:opacity-40 text-[#030B17] cursor-pointer"
               title="Send message"
             >

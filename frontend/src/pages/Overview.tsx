@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -30,8 +30,8 @@ import { LoadingSkeleton, ErrorState, EmptyState } from '@/components/common/Sta
 import { motion } from 'framer-motion';
 import { AICoreOrb, mapStatusToCoreState } from '@/components/dashboard/AICoreOrb';
 import { NeuralSphere } from '@/components/dashboard/NeuralSphere';
-import { SpeedometerGauge } from '@/components/dashboard/SpeedometerGauge';
-import { UptimeInstrument } from '@/components/dashboard/UptimeInstrument';
+import { TelemetryCluster } from '@/components/dashboard/TelemetryCluster';
+import { useTelemetry } from '@/hooks/useTelemetry';
 import { TopologyMap } from '@/components/dashboard/TopologyMap';
 import { IncidentSimulator } from '@/components/dashboard/IncidentSimulator';
 import { cn, formatRelativeTime } from '@/utils/format';
@@ -58,24 +58,11 @@ function getStageIndex(status?: string): number {
 
 export function Overview() {
   const navigate = useNavigate();
-  const pollingIntervalMs = useAppStore((s) => s.pollingIntervalMs);
-  const backendOnline = useAppStore((s) => s.backendOnline);
-  const pushMetricSample = useAppStore((s) => s.pushMetricSample);
   const activityFeed = useAppStore((s) => s.activityFeed);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const [trendRange, setTrendRange] = useState<'all' | '7d' | '3d'>('all');
 
-  const { data: metrics } = useQuery({
-    queryKey: ['monitoring', 'metrics'],
-    queryFn: monitoringApi.metrics,
-    refetchInterval: pollingIntervalMs,
-  });
-
-  useEffect(() => {
-    if (metrics) {
-      pushMetricSample(metrics);
-    }
-  }, [metrics, pushMetricSample]);
+  const { data: metrics, dataUpdatedAt, telemetryState } = useTelemetry();
 
   const { data: health } = useQuery({
     queryKey: ['health'],
@@ -172,41 +159,7 @@ export function Overview() {
       className="space-y-6"
     >
       {/* Top Instrument Cluster Gauges */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <SpeedometerGauge
-          label="CPU Utilization"
-          value={metrics?.cpu_percent}
-          accentColor="#22D3EE"
-          disconnected={!backendOnline}
-          subtitle="Host CPU (Psutil)"
-        />
-        <SpeedometerGauge
-          label="Memory Usage"
-          value={metrics?.memory_percent}
-          accentColor="#F59E0B"
-          disconnected={!backendOnline}
-          subtitle={
-            typeof metrics?.memory_used_mb === 'number' && typeof metrics?.memory_total_mb === 'number'
-              ? `${(Number(metrics.memory_used_mb) / 1024).toFixed(1)} / ${(Number(metrics.memory_total_mb) / 1024).toFixed(1)} GB`
-              : 'Host RAM (Psutil)'
-          }
-        />
-        <SpeedometerGauge
-          label="Disk Usage"
-          value={metrics?.disk_percent}
-          accentColor="#10B981"
-          disconnected={!backendOnline}
-          subtitle={
-            typeof metrics?.disk_used_gb === 'number' && typeof metrics?.disk_total_gb === 'number'
-              ? `${Number(metrics.disk_used_gb).toFixed(0)} / ${Number(metrics.disk_total_gb).toFixed(0)} GB`
-              : 'Host Filesystem'
-          }
-        />
-        <UptimeInstrument
-          uptimeSeconds={metrics?.uptime_seconds}
-          disconnected={!backendOnline}
-        />
-      </div>
+      <TelemetryCluster sample={metrics} state={telemetryState} receivedAt={dataUpdatedAt} />
 
       {/* Incident Overview Strip */}
       {overviewError ? (

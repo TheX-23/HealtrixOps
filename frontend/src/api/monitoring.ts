@@ -1,11 +1,9 @@
 import { apiClient, unwrap } from './client';
-import type {
-  ApiEnvelope,
-  HealthData,
-  MonitoringEventPayload,
-  MonitoringStatus,
-  SystemMetrics,
-} from '@/types/api';
+import type { ApiEnvelope, HealthData, Incident, MonitoringEventPayload, SystemMetrics } from '@/types/api';
+
+function reading(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
 
 export interface AIStatusData {
   primary_provider: string;
@@ -17,10 +15,6 @@ export interface AIStatusData {
   rule_based_fallback_enabled: boolean;
 }
 
-function readMetric(...values: unknown[]): number | null {
-  return values.find((value): value is number => typeof value === 'number' && Number.isFinite(value)) ?? null;
-}
-
 export const monitoringApi = {
   health: () => unwrap(apiClient.get<ApiEnvelope<HealthData>>('/api/health')),
 
@@ -30,20 +24,16 @@ export const monitoringApi = {
   },
 
   metrics: async (): Promise<SystemMetrics> => {
-    const raw = await unwrap(
-      apiClient.get<ApiEnvelope<SystemMetrics & Record<string, unknown>>>('/api/monitoring/metrics'),
-    );
+    const raw = await unwrap(apiClient.get<ApiEnvelope<Partial<SystemMetrics>>>('/api/monitoring/metrics'));
     return {
       ...raw,
-      cpu_percent: readMetric(raw.cpu_percent, raw.cpu_usage_percent),
-      memory_percent: readMetric(raw.memory_percent, raw.memory_usage_percent),
-      disk_percent: readMetric(raw.disk_percent, raw.disk_usage_percent),
-      uptime_seconds: readMetric(raw.uptime_seconds, raw.system_uptime_seconds),
+      cpu_percent: reading(raw.cpu_percent ?? raw.cpu_usage_percent),
+      memory_percent: reading(raw.memory_percent ?? raw.memory_usage_percent),
+      disk_percent: reading(raw.disk_percent ?? raw.disk_usage_percent),
+      uptime_seconds: reading(raw.uptime_seconds ?? raw.system_uptime_seconds),
     };
   },
 
-  status: () => unwrap(apiClient.get<ApiEnvelope<MonitoringStatus>>('/api/monitoring/status')),
-
   sendEvent: (payload: MonitoringEventPayload) =>
-    unwrap(apiClient.post<ApiEnvelope<unknown>>('/api/monitoring/events', payload)),
+    unwrap(apiClient.post<ApiEnvelope<Incident>>('/api/monitoring/events', payload)),
 };

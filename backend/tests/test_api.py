@@ -102,6 +102,18 @@ def test_approval_workflow_and_execution_guardrails(
     assert approve_resp.status_code == 200
     assert approve_resp.json()["data"]["approval_status"] == "APPROVED"
     assert approve_resp.json()["data"]["approved_by"] == "admin"
+    history = client.get("/api/approvals", headers=operator_headers).json()["data"]
+    row = next(item for item in history if item["id"] == approval_id)
+    assert row["incident_id"] == incident_id
+    assert row["incident_title"] and row["runbook_name"]
+    assert row["decision_comment"] == "Approved for recovery"
+    assert row["created_at"] and row["approved_at"]
+    for action in ("approve", "reject"):
+        replay = client.post(
+            f"/api/approvals/{approval_id}/{action}",
+            json={"comment": "Replayed review"}, headers=admin_headers,
+        )
+        assert replay.status_code == 409
 
     # Execution should now have run (mock) and moved incident to AWAITING_VERIFICATION (not RESOLVED)
     exec_resp = client.get(f"/api/executions/{execution_id}", headers=operator_headers)
@@ -129,6 +141,10 @@ def test_approval_rejection(client, operator_headers, admin_headers):
     approval_id = approvals[0]["id"]
     execution_id = approvals[0]["execution_id"]
 
+    missing_reason = client.post(
+        f"/api/approvals/{approval_id}/reject", json={"comment": " "}, headers=admin_headers,
+    )
+    assert missing_reason.status_code == 422
     reject_resp = client.post(
         f"/api/approvals/{approval_id}/reject",
         json={"actor": "sec_lead", "comment": "Maintenance window active"},

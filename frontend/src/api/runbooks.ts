@@ -1,6 +1,6 @@
 import { apiClient, unwrap } from './client';
-import { normalizeExecution } from './executions';
-import type { ApiEnvelope, Execution, Runbook, RunbookExecutePayload } from '@/types/api';
+import { normalizeExecution, type ExecutionResponse } from './executions';
+import type { ApiEnvelope, Runbook, RunbookExecutePayload } from '@/types/api';
 
 export const runbooksApi = {
   list: () => unwrap(apiClient.get<ApiEnvelope<Runbook[]>>('/api/runbooks')),
@@ -8,5 +8,5 @@ export const runbooksApi = {
   get: (id: string) => unwrap(apiClient.get<ApiEnvelope<Runbook>>(`/api/runbooks/${id}`)),
 
   execute: async (payload: RunbookExecutePayload) =>
-    normalizeExecution(await unwrap(apiClient.post<ApiEnvelope<Execution>>('/api/runbooks/execute', payload))),
+    normalizeExecution(await unwrap(apiClient.post<ApiEnvelope<ExecutionResponse>>('/api/runbooks/execute', payload))),
 };

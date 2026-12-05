@@ -36,12 +36,12 @@ def get_execution(execution_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_execution(
+async def create_execution(
     payload: ExecutionCreate,
     auth: AuthContext = Depends(require_operator),
     db: Session = Depends(get_db),
 ):
-    execution = execution_service.create_execution_record(db, payload, actor=auth.actor)
+    execution = await execution_service.create_execution_record(db, payload, actor=auth.actor)
     return ok(
         data=ExecutionResponse.model_validate(execution).model_dump(mode="json"),
         message="Execution request registered successfully",

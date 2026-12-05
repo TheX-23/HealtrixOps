@@ -51,7 +51,7 @@ export function AuthGate() {
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center px-4">
-      <div className="glass-card rounded-2xl p-6 sm:p-8 max-w-md w-full space-y-6 border border-[#1B3045]">
+      <div className="glass-card workspace-auth rounded-2xl p-6 sm:p-8 max-w-md w-full space-y-6 border border-[#1B3045]">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-[#00E5FF]/15 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF]">
             <ShieldCheck className="w-6 h-6" />

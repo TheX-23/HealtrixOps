@@ -2,16 +2,17 @@
 
 import json
 import re
-import time
 from typing import Any, Dict, List, Optional
-import psutil
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.models.execution import Execution
 from app.models.incident import Incident
 from app.models.ticket import Ticket
-from app.services import analytics_service, approval_service, runbook_integration_service
+from app.services.analytics_service import analytics_service
+from app.services.approval_service import approval_service
+from app.services.monitoring_service import _collect_host_metrics_sync
+from app.services.runbook_integration_service import runbook_integration_service
 
 _REDACT_PATTERNS = [
     (re.compile(r"(?i)(api[_-]?key|token|secret|password|passwd|authorization)\s*[:=]\s*['\"]?[^\s'\"]+['\"]?"), r"\1=[REDACTED]"),
@@ -66,7 +67,7 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_incident_details",
-            "description": "Get full details, root cause analysis, and redacted monitoring evidence for a specific incident ID.",
+            "description": "Get incident details and recorded root cause analysis for a specific incident ID.",
             "parameters": {
                 "type": "object",
                 "properties": {"incident_id": {"type": "integer"}},
@@ -121,14 +122,11 @@ def execute_tool(name: str, args: Dict[str, Any], db: Session) -> str:
     """Execute a read-only infrastructure tool and return JSON string."""
     try:
         if name == "get_system_metrics":
-            mem = psutil.virtual_memory()
-            disk = psutil.disk_usage("/")
-            return json.dumps({
-                "cpu_percent": psutil.cpu_percent(interval=0.1),
-                "memory_percent": mem.percent,
-                "disk_percent": disk.percent,
-                "uptime_seconds": int(time.time() - psutil.boot_time()),
-            })
+            sample = _collect_host_metrics_sync()
+            return json.dumps({key: sample.get(key) for key in (
+                "cpu_usage_percent", "memory_usage_percent", "disk_usage_percent",
+                "system_uptime_seconds", "scope", "disk_filesystem", "collected_at",
+            )})
 
         if name == "get_system_health":
             db_ok = True
@@ -149,7 +147,7 @@ def execute_tool(name: str, args: Dict[str, Any], db: Session) -> str:
             return json.dumps([
                 {
                     "id": r.id,
-                    "title": r.title,
+                    "title": redact_sensitive(r.title),
                     "severity": r.severity,
                     "status": r.status,
                     "category": r.category,
@@ -164,25 +162,21 @@ def execute_tool(name: str, args: Dict[str, Any], db: Session) -> str:
             r = db.query(Incident).filter(Incident.id == inc_id).first()
             if not r:
                 return json.dumps({"error": f"Incident {inc_id} not found"})
-            metadata = json.loads(r.analysis_json or "{}")
             return json.dumps({
                 "id": r.id,
-                "title": r.title,
+                "title": redact_sensitive(r.title),
                 "description": redact_sensitive(r.description),
                 "severity": r.severity,
                 "status": r.status,
                 "category": r.category,
                 "root_cause": redact_sensitive(r.root_cause),
-                "recommended_action": r.recommended_action,
+                "recommended_action": redact_sensitive(r.recommended_action),
                 "recommended_runbook_id": r.recommended_runbook_id,
-                "risk_level": metadata.get("risk_level"),
-                "requires_approval": metadata.get("requires_approval"),
-                "monitoring_evidence": redact_sensitive(r.evidence_json)[:1500],
             })
 
         if name == "list_runbooks":
             rbs = runbook_integration_service.list_runbooks()
-            return json.dumps([runbook.model_dump(mode="json") for runbook in rbs])
+            return json.dumps([rb.model_dump(mode="json") for rb in rbs])
 
         if name == "list_executions":
             rows = db.query(Execution).order_by(Execution.id.desc()).limit(10).all()
@@ -192,8 +186,7 @@ def execute_tool(name: str, args: Dict[str, Any], db: Session) -> str:
                     "incident_id": e.incident_id,
                     "runbook_id": e.runbook_id,
                     "status": e.execution_status,
-                    "verification_status": e.verification_status,
-                    "started_at": e.started_at.isoformat() if e.started_at else None,
+                    "created_at": str(e.started_at) if e.started_at else None,
                 }
                 for e in rows
             ])
@@ -214,7 +207,7 @@ def execute_tool(name: str, args: Dict[str, Any], db: Session) -> str:
         if name == "list_tickets":
             rows = db.query(Ticket).order_by(Ticket.id.desc()).limit(10).all()
             return json.dumps([
-                {"id": t.id, "incident_id": t.incident_id, "title": t.title, "status": t.status}
+                {"id": t.id, "incident_id": t.incident_id, "title": redact_sensitive(t.title), "status": t.status}
                 for t in rows
             ])
 
@@ -222,5 +215,5 @@ def execute_tool(name: str, args: Dict[str, Any], db: Session) -> str:
             return json.dumps(analytics_service.get_overview(db))
 
         return json.dumps({"error": f"Unknown tool: {name}"})
-    except Exception as exc:
-        return json.dumps({"error": str(exc)})
+    except Exception:
+        return json.dumps({"error": "Tool data unavailable or invalid arguments"})

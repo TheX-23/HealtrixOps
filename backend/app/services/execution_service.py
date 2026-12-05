@@ -272,7 +272,7 @@ class ExecutionService:
 
         return await self._dispatch_and_finalize(db, execution, incident, runbook, validated_params)
 
-    async def execute_approved(self, db: Session, execution: Execution, actor: str) -> Execution:
+    def validate_approved_execution(self, db: Session, execution: Execution):
         """Execute a previously created execution record after explicit approval."""
         if execution.is_seeded or not execution.runbook_version or not execution.target_id:
             raise HTTPException(
@@ -291,13 +291,24 @@ class ExecutionService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cannot execute: invalid incident or unregistered/disabled runbook.",
             )
-        params = json.loads(execution.parameters_json) if execution.parameters_json else {}
-        target_id = execution.target_id or params.get("target_service") or params.get("target_host") or ""
-        if not target_registry.is_eligible_for_action(target_id, runbook.action_identifier):
+        target_id = execution.target_id
+        stored_params = json.loads(execution.parameters_json) if execution.parameters_json else {}
+        for key in ("target_service", "target_host"):
+            if key in runbook.allowed_parameters:
+                stored_params.setdefault(key, target_id)
+        params = runbook_integration_service.validate_parameters(runbook, stored_params)
+        if target_id not in runbook.applicable_targets or not target_registry.is_eligible_for_action(
+            target_id, runbook.action_identifier
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Target '{target_id}' is not eligible for action '{runbook.action_identifier}'.",
             )
+
+        return incident, runbook, params
+
+    async def execute_approved(self, db: Session, execution: Execution, actor: str) -> Execution:
+        incident, runbook, params = self.validate_approved_execution(db, execution)
 
         execution.execution_status = "RUNNING"
         execution.approved_by = actor
@@ -403,7 +414,7 @@ class ExecutionService:
 
         return execution
 
-    def create_execution_record(
+    async def create_execution_record(
         self, db: Session, payload: ExecutionCreate, actor: str = "system"
     ) -> Execution:
         """Register an execution request via /api/executions."""
@@ -433,10 +444,14 @@ class ExecutionService:
                 detail=f"Runbook '{runbook.id}' is disabled.",
             )
 
-        runbook_integration_service.validate_parameters(runbook, payload.parameters)
-        requires_approval = runbook.requires_approval or runbook.risk_level in ("HIGH", "CRITICAL")
-        initial_status = "AWAITING_APPROVAL" if requires_approval else "PENDING"
+        if runbook.requires_approval or runbook.risk_level in ("HIGH", "CRITICAL"):
+            return await self.request_execution(
+                db, incident.id, runbook.id, requested_by=actor,
+                parameters=payload.parameters, target_id=payload.target_id,
+            )
 
+        runbook_integration_service.validate_parameters(runbook, payload.parameters)
+        initial_status = "PENDING"
         execution = Execution(
             incident_id=incident.id,
             runbook_name=payload.runbook_name or runbook.name,
@@ -445,18 +460,6 @@ class ExecutionService:
         )
         db.add(execution)
         db.flush()
-
-        if requires_approval:
-            db.add(
-                Approval(
-                    incident_id=incident.id,
-                    execution_id=execution.id,
-                    requested_action=f"{runbook.id}: {runbook.name}",
-                    risk_level=runbook.risk_level,
-                    approval_status="PENDING",
-                )
-            )
-            incident.status = "AWAITING_APPROVAL"
 
         db.add(
             AuditLog(

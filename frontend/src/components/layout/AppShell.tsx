@@ -1,21 +1,21 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { WorkspaceHeader } from './WorkspaceHeader';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
-import { AuthGate } from '@/components/auth/AuthGate';
 import { CommandPalette } from './CommandPalette';
 import { useAppStore } from '@/store/useAppStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
-const FloatingCopilot = lazy(() =>
-  import('@/components/chat/FloatingCopilot').then((module) => ({ default: module.FloatingCopilot }))
-);
+import { AuthGate } from '@/components/auth/AuthGate';
+import { FloatingCopilot } from '@/components/chat/FloatingCopilot';
 
 export function AppShell() {
+  const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const authToken = useAppStore((s) => s.authToken);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const authToken = useAppStore((s) => s.authToken);
   const backendOnline = useAppStore((s) => s.backendOnline);
   const apiBaseUrl = useAppStore((s) => s.apiBaseUrl);
   const queryClient = useQueryClient();
@@ -23,22 +23,15 @@ export function AppShell() {
   useWebSocket();
 
   useEffect(() => {
-    if (!authToken) {
-      setCmdOpen(false);
-      queryClient.clear();
-    }
-  }, [authToken, queryClient]);
-
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (authToken && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCmdOpen((o) => !o);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [authToken]);
+  }, []);
 
   return (
     <div className="h-screen h-[100dvh] w-full overflow-hidden flex bg-[#080B14] text-[#F8FAFC] bg-command-grid">
@@ -47,7 +40,7 @@ export function AppShell() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <Topbar
           onOpenMobileMenu={() => setMobileOpen(true)}
-          onOpenCommandPalette={authToken ? () => setCmdOpen(true) : undefined}
+          onOpenCommandPalette={() => setCmdOpen(true)}
         />
         <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
 
@@ -72,14 +65,15 @@ export function AppShell() {
 
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
           <div className="max-w-[1600px] w-full mx-auto">
-            {authToken ? <Outlet /> : <AuthGate />}
+            {authToken ? (
+              <div key={pathname} className={pathname === '/' ? undefined : 'workspace-page'}>
+                <WorkspaceHeader />
+                <Outlet />
+              </div>
+            ) : <AuthGate />}
           </div>
         </main>
-        {authToken && (
-          <Suspense fallback={null}>
-            <FloatingCopilot />
-          </Suspense>
-        )}
+        {authToken && <FloatingCopilot />}
       </div>
     </div>
   );

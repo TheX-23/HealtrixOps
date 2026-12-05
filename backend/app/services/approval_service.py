@@ -5,12 +5,14 @@ import hashlib
 import json
 from typing import List, Optional
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import update
+from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.models.audit import AuditLog
 from app.models.execution import Approval, Execution
 from app.models.incident import Incident
+from app.models.ticket import Ticket
 from app.services.execution_service import execution_service
 from app.services.runbook_integration_service import runbook_integration_service
 from app.websocket.manager import manager
@@ -48,7 +50,7 @@ class ApprovalService:
     def list_approvals(
         self, db: Session, status_filter: Optional[str] = None
     ) -> List[Approval]:
-        query = db.query(Approval)
+        query = db.query(Approval).options(joinedload(Approval.incident), joinedload(Approval.execution))
         if status_filter:
             query = query.filter(Approval.approval_status == status_filter.upper())
         return query.order_by(Approval.created_at.desc()).all()
@@ -61,6 +63,23 @@ class ApprovalService:
                 detail=f"Approval {approval_id} not found",
             )
         return approval
+
+    @staticmethod
+    def _transition_pending(db: Session, approval: Approval, **values) -> None:
+        result = db.execute(
+            update(Approval)
+            .where(Approval.id == approval.id, Approval.approval_status == "PENDING")
+            .values(**values)
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="This approval has already been decided.")
+
+    @staticmethod
+    def _review_comment(comment: Optional[str]) -> str:
+        if not comment or not comment.strip():
+            raise HTTPException(status_code=422, detail="A review comment is required.")
+        return comment.strip()
 
     async def approve(
         self, db: Session, approval_id: int, actor: str, comment: Optional[str] = None
@@ -83,7 +102,7 @@ class ApprovalService:
             if exp.tzinfo is None:
                 exp = exp.replace(tzinfo=timezone.utc)
             if now > exp:
-                approval.approval_status = "EXPIRED"
+                self._transition_pending(db, approval, approval_status="EXPIRED")
                 db.add(
                     AuditLog(
                         incident_id=approval.incident_id,
@@ -93,45 +112,49 @@ class ApprovalService:
                     )
                 )
                 db.commit()
+                await manager.broadcast("approval_expired", {"approval_id": approval.id, "incident_id": approval.incident_id})
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Approval {approval_id} has expired.",
                 )
 
-        if approval.execution_id:
-            execution = db.query(Execution).filter(Execution.id == approval.execution_id).first()
-            if execution and approval.approval_snapshot_hash:
-                current_hash = compute_approval_snapshot_hash(
-                    execution_id=execution.id,
-                    incident_id=execution.incident_id,
-                    runbook_id=execution.runbook_id or execution.command,
-                    runbook_version=execution.runbook_version or "1.1.0",
-                    target_id=execution.target_id or "",
-                    parameters_json=execution.parameters_json or "{}",
-                    risk_level=approval.risk_level,
-                    requested_action=approval.requested_action,
+        execution = approval.execution
+        if execution is None:
+            raise HTTPException(status_code=409, detail="The linked execution is unavailable.")
+        if approval.approval_snapshot_hash:
+            current_hash = compute_approval_snapshot_hash(
+                execution_id=execution.id,
+                incident_id=execution.incident_id,
+                runbook_id=execution.runbook_id or execution.command,
+                runbook_version=execution.runbook_version or "1.1.0",
+                target_id=execution.target_id or "",
+                parameters_json=execution.parameters_json or "{}",
+                risk_level=approval.risk_level,
+                requested_action=approval.requested_action,
+            )
+            if current_hash != approval.approval_snapshot_hash:
+                self._transition_pending(db, approval, approval_status="INVALIDATED")
+                db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Approval invalidated because execution parameters, target, or runbook version changed.",
                 )
-                if current_hash != approval.approval_snapshot_hash:
-                    approval.approval_status = "INVALIDATED"
-                    db.commit()
-                    raise HTTPException(
-                        status_code=status.HTTP_409_CONFLICT,
-                        detail="Approval invalidated because execution parameters, target, or runbook version changed.",
-                    )
 
-                runbook = runbook_integration_service.get_runbook(execution.command)
-                if runbook and approval.runbook_version and runbook.version != approval.runbook_version:
-                    approval.approval_status = "INVALIDATED"
-                    db.commit()
-                    raise HTTPException(
-                        status_code=status.HTTP_409_CONFLICT,
-                        detail="Approval invalidated due to runbook version update.",
-                    )
+            runbook = runbook_integration_service.get_runbook(execution.command)
+            if runbook and approval.runbook_version and runbook.version != approval.runbook_version:
+                self._transition_pending(db, approval, approval_status="INVALIDATED")
+                db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Approval invalidated due to runbook version update.",
+                )
 
-        approval.approval_status = "APPROVED"
-        approval.approved_by = actor
-        approval.decision_comment = comment
-        approval.approved_at = now
+        comment = self._review_comment(comment)
+        execution_service.validate_approved_execution(db, execution)
+        self._transition_pending(
+            db, approval, approval_status="APPROVED", approved_by=actor,
+            decision_comment=comment, approved_at=now,
+        )
 
         db.add(
             AuditLog(
@@ -154,10 +177,7 @@ class ApprovalService:
             },
         )
 
-        if approval.execution_id:
-            execution = db.query(Execution).filter(Execution.id == approval.execution_id).first()
-            if execution and execution.execution_status == "AWAITING_APPROVAL":
-                await execution_service.execute_approved(db, execution, actor=actor)
+        await execution_service.execute_approved(db, execution, actor=actor)
 
         return approval
 
@@ -172,10 +192,11 @@ class ApprovalService:
             )
 
         now = datetime.now(timezone.utc)
-        approval.approval_status = "REJECTED"
-        approval.approved_by = actor
-        approval.decision_comment = comment
-        approval.approved_at = now
+        comment = self._review_comment(comment)
+        self._transition_pending(
+            db, approval, approval_status="REJECTED", approved_by=actor,
+            decision_comment=comment, approved_at=now,
+        )
 
         if approval.execution_id:
             execution = db.query(Execution).filter(Execution.id == approval.execution_id).first()
@@ -187,6 +208,10 @@ class ApprovalService:
         incident = db.query(Incident).filter(Incident.id == approval.incident_id).first()
         if incident and incident.status == "AWAITING_APPROVAL":
             incident.status = "DIAGNOSED"
+            for ticket in db.query(Ticket).filter(
+                Ticket.incident_id == incident.id, Ticket.status == "AWAITING_APPROVAL"
+            ):
+                ticket.status = "OPEN"
 
         db.add(
             AuditLog(

@@ -1,131 +1,61 @@
-import { cn } from '@/utils/format';
+﻿import type { CSSProperties } from 'react';
 
-interface SpeedometerGaugeProps {
+const radius = 55;
+const center = 90;
+const originY = 78;
+const arc = Math.PI * radius * 4 / 3;
+const point = (angle: number, r: number) => [
+  center + Math.sin(angle * Math.PI / 180) * r,
+  originY - Math.cos(angle * Math.PI / 180) * r,
+];
+const ticks = Array.from({ length: 51 }, (_, index) => {
+  const angle = -120 + index * 4.8;
+  return { index, outside: point(angle, 64), inside: point(angle, index % 5 ? 60 : 57), label: point(angle, 75) };
+});
+
+export function SpeedometerGauge({
+  label, value, accentColor, detail, state, thresholds = { elevated: 60, critical: 80 },
+}: {
   label: string;
   value: number | null | undefined;
   accentColor: string;
-  subtitle?: string;
-  disconnected?: boolean;
+  detail?: string;
+  state: string;
   thresholds?: { elevated: number; critical: number };
-}
-
-export function SpeedometerGauge({
-  label,
-  value,
-  accentColor,
-  subtitle,
-  disconnected = false,
-  thresholds = { elevated: 60, critical: 80 },
-}: SpeedometerGaugeProps) {
-  const hasValue = !disconnected && typeof value === 'number' && !Number.isNaN(value);
-  const clamped = hasValue ? Math.min(100, Math.max(0, value)) : 0;
-
-  const status = !hasValue
-    ? { text: 'OFFLINE', color: '#64748B' }
-    : clamped >= thresholds.critical
-    ? { text: 'CRITICAL', color: '#EF4444' }
-    : clamped >= thresholds.elevated
-    ? { text: 'ELEVATED', color: '#F59E0B' }
-    : { text: 'NORMAL', color: '#10B981' };
-
-  const activeColor = !hasValue
-    ? '#252D32'
-    : clamped >= thresholds.critical
-    ? '#EF4444'
-    : clamped >= thresholds.elevated
-    ? '#F59E0B'
-    : accentColor;
-
-  // 240-degree arc from -210deg to +30deg (radius 44, center 60,60)
-  const r = 44;
-  const circumference = 2 * Math.PI * r;
-  const arcLength = circumference * (240 / 360);
-  const dashOffset = arcLength - (arcLength * clamped) / 100;
-  const needleAngle = -120 + (clamped / 100) * 240;
+}) {
+  const valid = typeof value === 'number' && Number.isFinite(value);
+  const reading = valid ? Math.min(100, Math.max(0, value)) : 0;
+  const live = state === 'Live' && valid;
+  const critical = live && reading >= thresholds.critical;
+  const elevated = live && reading >= thresholds.elevated;
+  const tone = !live ? '#64748B' : critical ? '#EF4444' : elevated ? '#F59E0B' : accentColor;
+  const status = !live ? (state === 'Live' ? 'Unavailable' : state) : critical ? 'Critical' : elevated ? 'Elevated' : 'Normal';
 
   return (
-    <div className="glass-card glass-card-hover rounded-2xl p-4 flex flex-col items-center justify-between space-y-2">
-      <div className="w-full flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-          {label}
-        </span>
-        <span
-          className={cn('text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border')}
-          style={{
-            color: status.color,
-            borderColor: `${status.color}40`,
-            backgroundColor: `${status.color}15`,
-          }}
-        >
-          {status.text}
-        </span>
-      </div>
-
-      <div className="relative w-36 h-28 flex items-center justify-center">
-        <svg viewBox="0 0 120 100" className="w-full h-full overflow-visible">
-          {/* Background 240-deg track */}
-          <circle
-            cx="60"
-            cy="60"
-            r={r}
-            fill="none"
-            stroke="#161B1F"
-            strokeWidth="8"
-            strokeDasharray={`${arcLength} ${circumference}`}
-            strokeLinecap="round"
-            transform="rotate(150 60 60)"
-          />
-
-          {/* Active glowing arc */}
-          <circle
-            cx="60"
-            cy="60"
-            r={r}
-            fill="none"
-            stroke={activeColor}
-            strokeWidth="8"
-            strokeDasharray={`${arcLength} ${circumference}`}
-            strokeDashoffset={dashOffset}
-            strokeLinecap="round"
-            transform="rotate(150 60 60)"
-            style={{
-              transition: 'stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease',
-              filter: hasValue ? `drop-shadow(0 0 6px ${activeColor}66)` : 'none',
-            }}
-          />
-
-          {/* Needle */}
-          <g
-            transform={`rotate(${needleAngle} 60 60)`}
-            style={{ transition: 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)' }}
-          >
-            <line
-              x1="60"
-              y1="60"
-              x2="60"
-              y2="24"
-              stroke={hasValue ? '#F1F5F9' : '#64748B'}
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <circle cx="60" cy="60" r="4" fill={activeColor} />
-          </g>
-
-          {/* Scale labels */}
-          <text x="16" y="88" fill="#64748B" fontSize="8" fontFamily="JetBrains Mono">0</text>
-          <text x="94" y="88" fill="#64748B" fontSize="8" fontFamily="JetBrains Mono">100</text>
+    <article className="telemetry-instrument" style={{ '--instrument-tone': tone } as CSSProperties}
+      data-alert={critical || undefined} title={detail}>
+      <header><h3>{label}</h3><span className="instrument-status">{status}</span></header>
+      <div className="instrument-dial">
+        <svg viewBox="0 0 180 134" aria-hidden="true">
+          <circle cx={center} cy={originY} r={radius} className="instrument-track" transform="rotate(150 90 78)"
+            strokeDasharray={arc + ' ' + 2 * Math.PI * radius} />
+          <circle cx={center} cy={originY} r={radius} className="instrument-arc" transform="rotate(150 90 78)"
+            strokeDasharray={arc + ' ' + 2 * Math.PI * radius} strokeDashoffset={arc * (1 - reading / 100)} />
+          {ticks.map(({ index, inside, outside, label: location }) => (
+            <g key={index}>
+              <line x1={inside[0]} y1={inside[1]} x2={outside[0]} y2={outside[1]}
+                className={index % 5 ? 'instrument-tick' : 'instrument-tick instrument-tick-major'} />
+              {index % 10 === 0 && <text x={location[0]} y={location[1]} textAnchor="middle" dominantBaseline="middle">{index * 2}</text>}
+            </g>
+          ))}
+          {valid && <g className="instrument-needle" style={{ transform: 'rotate(' + (-120 + reading * 2.4) + 'deg)' }}>
+            <path d="M 88 85 L 90 30 L 92 85 Z" />
+          </g>}
+          <circle cx={center} cy={originY} r="3.5" className="instrument-pivot" />
         </svg>
-
-        <div className="absolute bottom-1 text-center">
-          <div className="text-xl font-mono font-bold text-[#F1F5F9] tracking-tight">
-            {hasValue ? `${clamped.toFixed(1)}%` : '—'}
-          </div>
-        </div>
+        <output aria-label={label}>{valid ? reading.toFixed(1) : '—'}{valid && <small>%</small>}</output>
       </div>
-
-      <div className="text-[11px] font-mono text-[#64748B] truncate w-full text-center">
-        {subtitle || (hasValue ? 'Live Psutil Telemetry' : 'Awaiting telemetry')}
-      </div>
-    </div>
+      <p>{detail || '—'}</p>
+    </article>
   );
 }

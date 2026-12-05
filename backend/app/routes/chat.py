@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+from datetime import datetime, timezone
+from threading import Lock
 import time
 from collections import defaultdict, deque
 from typing import Deque, Dict, List
@@ -18,10 +20,11 @@ from app.services.chat_service import generate_reply, stream_reply
 
 router = APIRouter(prefix="/api/chat", tags=["AI Copilot"])
 
-# Per-session in-memory rate limiter (30 requests per 60 seconds)
+# Per-actor in-memory rate limiter (30 requests per 60 seconds)
 _RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 _RATE_LIMIT = 30
 _RATE_WINDOW = 60.0
+_RATE_LOCK = Lock()
 
 
 def _require_session(
@@ -38,16 +41,17 @@ def _require_session(
 
 
 def _check_rate_limit(session_id: str) -> None:
-    now = time.time()
-    bucket = _RATE_BUCKETS[session_id]
-    while bucket and now - bucket[0] > _RATE_WINDOW:
-        bucket.popleft()
-    if len(bucket) >= _RATE_LIMIT:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Rate limit exceeded. Please wait a moment before sending more messages.",
-        )
-    bucket.append(now)
+    now = time.monotonic()
+    with _RATE_LOCK:
+        bucket = _RATE_BUCKETS[session_id]
+        while bucket and now - bucket[0] > _RATE_WINDOW:
+            bucket.popleft()
+        if len(bucket) >= _RATE_LIMIT:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Rate limit exceeded. Please wait before sending more messages.",
+            )
+        bucket.append(now)
 
 
 def _serialize_conv(c: ChatConversation) -> dict:
@@ -150,6 +154,8 @@ def delete_conversation(
 def _prepare_conversation_and_history(
     payload: ChatMessageRequest, session_id: str, db: Session
 ) -> tuple[ChatConversation, List[dict]]:
+    if not payload.message.strip():
+        raise HTTPException(status_code=422, detail="Enter a message.")
     if payload.conversation_id:
         conv = (
             db.query(ChatConversation)
@@ -168,6 +174,7 @@ def _prepare_conversation_and_history(
         db.commit()
         db.refresh(conv)
 
+    conv.updated_at = datetime.now(timezone.utc)
     user_msg = ChatMessage(
         conversation_id=conv.id,
         role="user",
@@ -188,15 +195,16 @@ def _prepare_conversation_and_history(
 def send_message(
     payload: ChatMessageRequest,
     session_id: str = Depends(_require_session),
+    auth: AuthContext = Depends(require_operator),
     db: Session = Depends(get_db),
 ):
-    _check_rate_limit(session_id)
+    _check_rate_limit(auth.actor)
     conv, history = _prepare_conversation_and_history(payload, session_id, db)
 
     try:
         reply_text, provider, tools_used = generate_reply(history, db)
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=502, detail="Copilot providers are unavailable.")
 
     assistant_msg = ChatMessage(
         conversation_id=conv.id,
@@ -221,9 +229,10 @@ def send_message(
 def stream_message(
     payload: ChatMessageRequest,
     session_id: str = Depends(_require_session),
+    auth: AuthContext = Depends(require_operator),
     db: Session = Depends(get_db),
 ):
-    _check_rate_limit(session_id)
+    _check_rate_limit(auth.actor)
     conv, history = _prepare_conversation_and_history(payload, session_id, db)
 
     def event_generator():
@@ -238,17 +247,18 @@ def stream_message(
             elif evt.get("type") in ("meta", "done"):
                 provider_used = evt.get("provider", provider_used)
                 tools_used = evt.get("tools_used", tools_used)
+            if evt.get("type") == "done":
+                if not full_text:
+                    yield 'data: {"type":"error","message":"Copilot returned an empty reply."}\n\n'
+                    return
+                db.add(ChatMessage(
+                    conversation_id=conv.id,
+                    role="assistant",
+                    content="".join(full_text),
+                    provider=provider_used,
+                    tools_used=json.dumps(tools_used),
+                ))
+                db.commit()
             yield f"data: {json.dumps(evt)}\n\n"
 
-        if full_text:
-            assistant_msg = ChatMessage(
-                conversation_id=conv.id,
-                role="assistant",
-                content="".join(full_text),
-                provider=provider_used,
-                tools_used=json.dumps(tools_used),
-            )
-            db.add(assistant_msg)
-            db.commit()
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(event_generator(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})

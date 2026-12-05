@@ -12,6 +12,8 @@ import {
   ResponsiveContainer,
   CartesianGrid,
   Legend,
+  Line,
+  LineChart,
 } from 'recharts';
 import { analyticsApi } from '@/api/analytics';
 import { executionsApi } from '@/api/executions';
@@ -26,7 +28,7 @@ export function Analytics() {
     queryFn: analyticsApi.overview,
   });
 
-  const { data: trends } = useQuery({
+  const { data: trends, error: trendError } = useQuery({
     queryKey: ['analytics', 'trends'],
     queryFn: analyticsApi.trends,
   });
@@ -42,14 +44,12 @@ export function Analytics() {
   });
 
   const severityData = useMemo(() => {
-    if (!overview) return [];
-    return [
-      { name: 'Critical', value: overview.critical_incidents || 0 },
-      { name: 'High', value: overview.high_incidents || 0 },
-      { name: 'Medium', value: overview.medium_incidents || 0 },
-      { name: 'Low', value: overview.low_incidents || 0 },
-    ];
-  }, [overview]);
+    if (!trends) return [];
+    return (['critical', 'high', 'medium', 'low'] as const).map((level) => ({
+      name: level[0].toUpperCase() + level.slice(1),
+      value: trends.reduce((total, row) => total + row[level], 0),
+    }));
+  }, [trends]);
 
   const executionOutcomes = useMemo(() => {
     if (!executions) return [];
@@ -64,7 +64,7 @@ export function Analytics() {
     if (!approvals) return [];
     const counts: Record<string, number> = {};
     approvals.forEach((a) => {
-      counts[a.status] = (counts[a.status] || 0) + 1;
+      counts[a.approval_status] = (counts[a.approval_status] || 0) + 1;
     });
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
   }, [approvals]);
@@ -74,6 +74,17 @@ export function Analytics() {
 
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ['Total incidents', overview?.total_incidents],
+          ['Resolved incidents', overview?.resolved_incidents],
+          ['Mean time to resolve', overview?.resolved_incidents && typeof overview.average_resolution_time_seconds === 'number' ? (overview.average_resolution_time_seconds / 60).toFixed(1) + ' min' : null],
+          ['Verified recoveries', executions?.filter((entry) => entry.verification_status === 'VERIFIED_RECOVERY').length],
+        ].map(([label, value]) => <div className="glass-card rounded-2xl p-4" key={label}>
+          <p className="text-xs text-slate-400">{label}</p><p className="mt-2 font-mono text-xl text-cyan-200">{value ?? '?'}</p>
+        </div>)}
+      </div>
+      {trendError && <p className="text-sm text-amber-300">Incident trend data is unavailable.</p>}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="glass-card rounded-2xl p-5">
           <h2 className="text-sm font-semibold text-[#F1F5F9] mb-4">Incident Severity Distribution</h2>
@@ -96,16 +107,17 @@ export function Analytics() {
           <h2 className="text-sm font-semibold text-[#F1F5F9] mb-4">Incident Trends</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={trends || []}>
+              <LineChart data={trends || []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1B3045" vertical={false} />
                 <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} />
                 <YAxis stroke="#94A3B8" fontSize={11} allowDecimals={false} />
                 <Tooltip contentStyle={{ backgroundColor: '#0A1929', borderColor: '#1B3045', borderRadius: '12px' }} />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
-                <Bar dataKey="critical" name="Critical" fill="#FF4757" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="high" name="High" fill="#F59E0B" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="medium" name="Medium" fill="#00E5FF" radius={[4, 4, 0, 0]} />
-              </BarChart>
+                <Line type="monotone" dataKey="critical" name="Critical" stroke="#EF4444" strokeWidth={2} />
+                <Line type="monotone" dataKey="high" name="High" stroke="#F59E0B" strokeWidth={2} />
+                <Line type="monotone" dataKey="medium" name="Medium" stroke="#22D3EE" strokeWidth={2} />
+                <Line type="monotone" dataKey="low" name="Low" stroke="#10B981" strokeWidth={2} />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
@@ -134,7 +146,7 @@ export function Analytics() {
                 <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
                 <YAxis stroke="#94A3B8" fontSize={11} allowDecimals={false} />
                 <Tooltip contentStyle={{ backgroundColor: '#0A1929', borderColor: '#1B3045', borderRadius: '12px' }} />
-                <Bar dataKey="value" name="Approvals" fill="#8B5CF6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="value" name="Approvals" fill="#F59E0B" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

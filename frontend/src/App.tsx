@@ -20,6 +20,8 @@ const Executions = lazy(() => import('@/pages/Executions').then((m) => ({ defaul
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
 const Tickets = lazy(() => import('@/pages/Tickets').then((m) => ({ default: m.Tickets })));
 const Analytics = lazy(() => import('@/pages/Analytics').then((m) => ({ default: m.Analytics })));
+const AuditLogs = lazy(() => import('@/pages/AuditLogs').then((m) => ({ default: m.AuditLogs })));
+const IncidentSimulator = lazy(() => import('@/components/dashboard/IncidentSimulator').then((m) => ({ default: m.IncidentSimulator })));
 const Settings = lazy(() => import('@/pages/Settings').then((m) => ({ default: m.Settings })));
 
 const queryClient = new QueryClient({
@@ -56,6 +58,8 @@ export function App() {
                 <Route path="/approvals" element={<Approvals />} />
                 <Route path="/tickets" element={<Tickets />} />
                 <Route path="/analytics" element={<Analytics />} />
+                <Route path="/audit" element={<AuditLogs />} />
+                <Route path="/simulator" element={<IncidentSimulator />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>
             </Routes>

@@ -12,6 +12,8 @@ import {
   Ticket,
   BarChart3,
   Settings,
+  FlaskConical,
+  ListChecks,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -33,6 +35,8 @@ const NAV_ITEMS = [
   { to: '/approvals', label: 'Approvals', icon: ShieldCheck, badgeKey: 'approvals' as const },
   { to: '/tickets', label: 'Tickets', icon: Ticket },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/simulator', label: 'Simulator', icon: FlaskConical },
+  { to: '/audit', label: 'Audit Logs', icon: ListChecks },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -43,12 +47,14 @@ export function Sidebar({
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }) {
+  const signedIn = useAppStore((state) => Boolean(state.authToken));
   const collapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
 
   const { data: overview } = useQuery({
     queryKey: ['analytics', 'overview'],
     queryFn: analyticsApi.overview,
+    enabled: signedIn,
     refetchInterval: 15000,
     retry: 1,
   });

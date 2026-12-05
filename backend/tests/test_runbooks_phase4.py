@@ -91,3 +91,15 @@ def test_disabled_runbook_and_nested_parameters_rejected(client, operator_header
         assert resp.status_code == 403
     finally:
         exec_mod.runbook_integration_service = orig
+
+
+def test_catalog_reports_only_policy_eligible_targets(client, operator_headers):
+    catalog = client.get("/api/runbooks", headers=operator_headers).json()["data"]
+    items = {runbook["id"]: runbook for runbook in catalog}
+    assert items["CPU-001"]["eligible_targets"] == []
+    assert items["DB-001"]["eligible_targets"] == []
+    assert "demo-web" in items["SYS-001"]["eligible_targets"]
+
+    detail = client.get("/api/runbooks/CPU-001", headers=operator_headers)
+    assert detail.status_code == 200
+    assert detail.json()["data"]["eligible_targets"] == []
