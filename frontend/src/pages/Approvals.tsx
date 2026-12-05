@@ -51,11 +51,29 @@ export function Approvals() {
   if (error) return <ErrorState message={error.message} onRetry={() => refetch()} />;
   if (isLoading) return <LoadingSkeleton rows={4} />;
 
-  const pending = (approvals || []).filter((a) => a.status === 'PENDING');
-  const history = (approvals || []).filter((a) => a.status !== 'PENDING');
+  const pending = (approvals || []).filter((a) => a.status.toUpperCase() === 'PENDING');
+  const approvedCount = (approvals || []).filter((a) => a.status.toUpperCase() === 'APPROVED').length;
+  const rejectedCount = (approvals || []).filter((a) => a.status.toUpperCase() === 'REJECTED').length;
+  const history = (approvals || []).filter((a) => a.status.toUpperCase() !== 'PENDING');
 
   return (
     <div className="space-y-6">
+      {/* Compact Summary Strip */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="glass-card rounded-xl p-3.5">
+          <div className="text-[11px] text-[#94A3B8]">Pending</div>
+          <div className="text-xl font-bold text-[#F59E0B] mt-0.5">{pending.length}</div>
+        </div>
+        <div className="glass-card rounded-xl p-3.5">
+          <div className="text-[11px] text-[#94A3B8]">Approved</div>
+          <div className="text-xl font-bold text-[#10B981] mt-0.5">{approvedCount}</div>
+        </div>
+        <div className="glass-card rounded-xl p-3.5">
+          <div className="text-[11px] text-[#94A3B8]">Rejected</div>
+          <div className="text-xl font-bold text-[#EF4444] mt-0.5">{rejectedCount}</div>
+        </div>
+      </div>
+
       {/* Actor & Comment Bar */}
       <div className="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">

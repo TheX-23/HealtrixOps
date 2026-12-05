@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-function isLocalHostUrl(urlStr: string): boolean {
+export function isLocalHostUrl(urlStr: string): boolean {
   try {
     const parsed = new URL(urlStr);
     return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';

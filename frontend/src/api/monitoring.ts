@@ -17,6 +17,10 @@ export interface AIStatusData {
   rule_based_fallback_enabled: boolean;
 }
 
+function readMetric(...values: unknown[]): number | null {
+  return values.find((value): value is number => typeof value === 'number' && Number.isFinite(value)) ?? null;
+}
+
 export const monitoringApi = {
   health: () => unwrap(apiClient.get<ApiEnvelope<HealthData>>('/api/health')),
 
@@ -31,10 +35,10 @@ export const monitoringApi = {
     );
     return {
       ...raw,
-      cpu_percent: Number(raw.cpu_percent ?? raw.cpu_usage_percent ?? 0),
-      memory_percent: Number(raw.memory_percent ?? raw.memory_usage_percent ?? 0),
-      disk_percent: Number(raw.disk_percent ?? raw.disk_usage_percent ?? 0),
-      uptime_seconds: Number(raw.uptime_seconds ?? raw.system_uptime_seconds ?? 0),
+      cpu_percent: readMetric(raw.cpu_percent, raw.cpu_usage_percent),
+      memory_percent: readMetric(raw.memory_percent, raw.memory_usage_percent),
+      disk_percent: readMetric(raw.disk_percent, raw.disk_usage_percent),
+      uptime_seconds: readMetric(raw.uptime_seconds, raw.system_uptime_seconds),
     };
   },
 

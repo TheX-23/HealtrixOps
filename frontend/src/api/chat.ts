@@ -78,12 +78,17 @@ export const chatApi = {
     signal?: AbortSignal
   ) {
     const baseUrl = useAppStore.getState().apiBaseUrl.replace(/\/+$/, '');
+    const authToken = useAppStore.getState().authToken;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Session-ID': getSessionId(),
+    };
+    if (authToken) {
+      headers['Authorization'] = `Bearer ${authToken}`;
+    }
     const res = await fetch(`${baseUrl}/api/chat/stream`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Session-ID': getSessionId(),
-      },
+      headers,
       body: JSON.stringify(payload),
       signal,
     });

@@ -35,6 +35,7 @@ export interface Incident {
   effective_severity?: SeverityLevel | null;
   is_seeded?: number;
   occurrence_count?: number;
+  evidence_json?: string | null;
   status: IncidentStatus;
   category?: string | null;
   logs?: string | null;
@@ -44,6 +45,7 @@ export interface Incident {
   recommended_runbook_id?: string | null;
   recommended_runbook_version?: string | null;
   analysis_status?: string | null;
+  analysis_confidence?: string | null;
   analysis_provider?: string | null;
   analysis_model?: string | null;
   analysis_fallback_used?: boolean | null;
@@ -78,14 +80,14 @@ export interface AuditLog {
   action: string;
   actor?: string | null;
   details?: string | Record<string, unknown> | null;
-  created_at: string;
+  timestamp: string;
 }
 
 export interface SystemMetrics {
-  cpu_percent: number;
-  memory_percent: number;
-  disk_percent: number;
-  uptime_seconds: number;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  disk_percent: number | null;
+  uptime_seconds: number | null;
   timestamp?: string;
   [key: string]: unknown;
 }
@@ -99,7 +101,7 @@ export interface MonitoringEventPayload {
   observed_value?: number;
   threshold?: number;
   severity: SeverityLevel;
-  message: string;
+  logs?: string;
   metrics?: Record<string, unknown>;
   timestamp?: string;
 }

@@ -2,11 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Cpu,
-  HardDrive,
-  MemoryStick,
-  Clock,
-  BrainCircuit,
   Activity,
   ShieldAlert,
   CheckCircle2,
@@ -25,8 +20,6 @@ import {
   ResponsiveContainer,
   CartesianGrid,
   Legend,
-  LineChart,
-  Line,
 } from 'recharts';
 import { analyticsApi } from '@/api/analytics';
 import { incidentsApi } from '@/api/incidents';
@@ -34,7 +27,14 @@ import { monitoringApi } from '@/api/monitoring';
 import { useAppStore } from '@/store/useAppStore';
 import { SeverityBadge, StatusBadge, RiskBadge } from '@/components/common/Badges';
 import { LoadingSkeleton, ErrorState, EmptyState } from '@/components/common/StateViews';
-import { cn, formatRelativeTime, formatUptime } from '@/utils/format';
+import { motion } from 'framer-motion';
+import { AICoreOrb, mapStatusToCoreState } from '@/components/dashboard/AICoreOrb';
+import { NeuralSphere } from '@/components/dashboard/NeuralSphere';
+import { SpeedometerGauge } from '@/components/dashboard/SpeedometerGauge';
+import { UptimeInstrument } from '@/components/dashboard/UptimeInstrument';
+import { TopologyMap } from '@/components/dashboard/TopologyMap';
+import { IncidentSimulator } from '@/components/dashboard/IncidentSimulator';
+import { cn, formatRelativeTime } from '@/utils/format';
 
 const PIPELINE_STAGES = [
   { key: 'DETECTED', label: 'Detection' },
@@ -59,13 +59,13 @@ function getStageIndex(status?: string): number {
 export function Overview() {
   const navigate = useNavigate();
   const pollingIntervalMs = useAppStore((s) => s.pollingIntervalMs);
-  const metricHistory = useAppStore((s) => s.metricHistory);
+  const backendOnline = useAppStore((s) => s.backendOnline);
   const pushMetricSample = useAppStore((s) => s.pushMetricSample);
   const activityFeed = useAppStore((s) => s.activityFeed);
   const globalSearch = useAppStore((s) => s.globalSearch);
   const [trendRange, setTrendRange] = useState<'all' | '7d' | '3d'>('all');
 
-  const { data: metrics, isLoading: metricsLoading } = useQuery({
+  const { data: metrics } = useQuery({
     queryKey: ['monitoring', 'metrics'],
     queryFn: monitoringApi.metrics,
     refetchInterval: pollingIntervalMs,
@@ -94,24 +94,53 @@ export function Overview() {
     refetchInterval: 15000,
   });
 
-  const { data: trends } = useQuery({
-    queryKey: ['analytics', 'trends'],
-    queryFn: analyticsApi.trends,
-    refetchInterval: 30000,
-  });
-
-  const { data: incidents, isLoading: incidentsLoading } = useQuery({
+  const { data: incidents, isLoading: incidentsLoading, error: incidentsError } = useQuery({
     queryKey: ['incidents'],
     queryFn: () => incidentsApi.list(),
     refetchInterval: 15000,
   });
 
   const filteredTrends = useMemo(() => {
-    if (!trends) return [];
-    if (trendRange === '7d') return trends.slice(-7);
-    if (trendRange === '3d') return trends.slice(-3);
-    return trends;
-  }, [trends, trendRange]);
+    const list = incidents || [];
+    const toDateKey = (d: Date) => d.toISOString().slice(0, 10);
+
+    const byDate: Record<
+      string,
+      { date: string; total: number; critical: number; high: number; medium: number; low: number }
+    > = {};
+
+    const ensureDay = (key: string) => {
+      if (!byDate[key]) {
+        byDate[key] = { date: key, total: 0, critical: 0, high: 0, medium: 0, low: 0 };
+      }
+      return byDate[key];
+    };
+
+    if (trendRange === '7d' || trendRange === '3d') {
+      const days = trendRange === '7d' ? 7 : 3;
+      const today = new Date();
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        ensureDay(toDateKey(d));
+      }
+    }
+
+    for (const inc of list) {
+      if (!inc.created_at) continue;
+      const key = toDateKey(new Date(inc.created_at));
+      if (trendRange !== 'all' && !byDate[key]) continue;
+      const bucket = ensureDay(key);
+      bucket.total += 1;
+      const sev = (inc.severity || '').toUpperCase();
+      if (sev === 'CRITICAL') bucket.critical += 1;
+      else if (sev === 'HIGH') bucket.high += 1;
+      else if (sev === 'MEDIUM') bucket.medium += 1;
+      else if (sev === 'LOW') bucket.low += 1;
+    }
+
+    return Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+  }, [incidents, trendRange]);
 
   const latestAnalyzed = useMemo(() => {
     if (!incidents) return null;
@@ -133,109 +162,50 @@ export function Overview() {
   }, [incidents, globalSearch]);
 
   const activeStageIdx = getStageIndex(latestAnalyzed?.status);
+  const coreState = mapStatusToCoreState(latestAnalyzed?.status);
 
   return (
-    <div className="space-y-6">
-      {/* Top KPI Cards */}
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className="space-y-6"
+    >
+      {/* Top Instrument Cluster Gauges */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {[
-          {
-            label: 'CPU Utilization',
-            value: typeof metrics?.cpu_percent === 'number' ? `${metrics.cpu_percent.toFixed(1)}%` : '—',
-            percent: metrics?.cpu_percent ?? 0,
-            icon: Cpu,
-            dataKey: 'cpu_percent' as const,
-            color:
-              (metrics?.cpu_percent ?? 0) > 85
-                ? '#FF4757'
-                : (metrics?.cpu_percent ?? 0) > 65
-                ? '#F59E0B'
-                : '#00E5FF',
-          },
-          {
-            label: 'Memory Usage',
-            value: typeof metrics?.memory_percent === 'number' ? `${metrics.memory_percent.toFixed(1)}%` : '—',
-            percent: metrics?.memory_percent ?? 0,
-            icon: MemoryStick,
-            dataKey: 'memory_percent' as const,
-            color:
-              (metrics?.memory_percent ?? 0) > 85
-                ? '#FF4757'
-                : (metrics?.memory_percent ?? 0) > 70
-                ? '#F59E0B'
-                : '#8B5CF6',
-          },
-          {
-            label: 'Disk Usage',
-            value: typeof metrics?.disk_percent === 'number' ? `${metrics.disk_percent.toFixed(1)}%` : '—',
-            percent: metrics?.disk_percent ?? 0,
-            icon: HardDrive,
-            dataKey: 'disk_percent' as const,
-            color:
-              (metrics?.disk_percent ?? 0) > 85
-                ? '#FF4757'
-                : (metrics?.disk_percent ?? 0) > 75
-                ? '#F59E0B'
-                : '#00E5A0',
-          },
-          {
-            label: 'System Uptime',
-            value: metrics ? formatUptime(metrics.uptime_seconds) : '—',
-            percent: metrics ? 100 : 0,
-            icon: Clock,
-            dataKey: null,
-            color: '#00E5A0',
-          },
-        ].map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={kpi.label} className="glass-card glass-card-hover rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#94A3B8]">{kpi.label}</span>
-                <div
-                  className="w-8 h-8 rounded-xl flex items-center justify-center border"
-                  style={{
-                    backgroundColor: `${kpi.color}15`,
-                    borderColor: `${kpi.color}40`,
-                    color: kpi.color,
-                  }}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
-              </div>
-              <div className="flex items-end justify-between gap-2">
-                <div className="text-2xl font-bold text-[#F1F5F9] tracking-tight">
-                  {metricsLoading && !metrics ? '...' : kpi.value}
-                </div>
-                {kpi.dataKey && metricHistory.length > 1 && (
-                  <div className="w-24 h-8">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={metricHistory.slice(-12)}>
-                        <Line
-                          type="monotone"
-                          dataKey={kpi.dataKey}
-                          stroke={kpi.color}
-                          strokeWidth={2}
-                          dot={false}
-                          isAnimationActive={false}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-[#06101E] overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, kpi.percent))}%`,
-                    backgroundColor: kpi.color,
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
+        <SpeedometerGauge
+          label="CPU Utilization"
+          value={metrics?.cpu_percent}
+          accentColor="#22D3EE"
+          disconnected={!backendOnline}
+          subtitle="Host CPU (Psutil)"
+        />
+        <SpeedometerGauge
+          label="Memory Usage"
+          value={metrics?.memory_percent}
+          accentColor="#F59E0B"
+          disconnected={!backendOnline}
+          subtitle={
+            typeof metrics?.memory_used_mb === 'number' && typeof metrics?.memory_total_mb === 'number'
+              ? `${(Number(metrics.memory_used_mb) / 1024).toFixed(1)} / ${(Number(metrics.memory_total_mb) / 1024).toFixed(1)} GB`
+              : 'Host RAM (Psutil)'
+          }
+        />
+        <SpeedometerGauge
+          label="Disk Usage"
+          value={metrics?.disk_percent}
+          accentColor="#10B981"
+          disconnected={!backendOnline}
+          subtitle={
+            typeof metrics?.disk_used_gb === 'number' && typeof metrics?.disk_total_gb === 'number'
+              ? `${Number(metrics.disk_used_gb).toFixed(0)} / ${Number(metrics.disk_total_gb).toFixed(0)} GB`
+              : 'Host Filesystem'
+          }
+        />
+        <UptimeInstrument
+          uptimeSeconds={metrics?.uptime_seconds}
+          disconnected={!backendOnline}
+        />
       </div>
 
       {/* Incident Overview Strip */}
@@ -263,68 +233,86 @@ export function Overview() {
       )}
 
       {/* Middle Grid: Incident Trends + AI Operations Agent */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Incident Trends Chart */}
-        <div className="lg:col-span-2 glass-card rounded-2xl p-5 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="lg:col-span-2 glass-card rounded-2xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
               <h2 className="text-sm font-semibold text-[#F1F5F9]">Incident Trends</h2>
-              <p className="text-xs text-[#94A3B8]">Severity breakdown over time</p>
+              <p className="text-xs text-[#94A3B8]">Daily incident counts by severity</p>
             </div>
-            <div className="flex items-center gap-1 bg-[#06101E] p-1 rounded-lg border border-[#1B3045]">
+            <div className="flex items-center gap-1 bg-[#07090B] p-1 rounded-lg border border-[#252D32]">
               {(['all', '7d', '3d'] as const).map((range) => (
                 <button
                   key={range}
                   onClick={() => setTrendRange(range)}
                   className={cn(
-                    'px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer uppercase',
-                    trendRange === range
-                      ? 'bg-[#00E5FF]/15 text-[#00E5FF]'
-                      : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                    'relative px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer uppercase',
+                    trendRange === range ? 'text-[#22D3EE]' : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                   )}
                 >
-                  {range}
+                  {trendRange === range && (
+                    <motion.span
+                      layoutId="trendRangePill"
+                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                      className="absolute inset-0 rounded-md bg-[#22D3EE]/15 border border-[#22D3EE]/35"
+                    />
+                  )}
+                  <span className="relative z-10">{range}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="h-64 w-full">
-            {filteredTrends.length === 0 ? (
+          <div className="h-[235px] w-full">
+            {incidentsError ? (
+              <div className="h-full flex items-center justify-center text-xs text-[#EF4444]">
+                Failed to load incident trends
+              </div>
+            ) : incidentsLoading ? (
+              <div className="h-full rounded-xl bg-[#0B0F12] animate-pulse" />
+            ) : filteredTrends.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-[#94A3B8]">
-                No trend data available yet
+                No incident data recorded yet
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={filteredTrends}>
+                <AreaChart data={filteredTrends} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
                   <defs>
                     <linearGradient id="gradTotal" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#00E5FF" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#00E5FF" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.32} />
+                      <stop offset="95%" stopColor="#22D3EE" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="gradCritical" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#FF4757" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#FF4757" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#EF4444" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1B3045" vertical={false} />
-                  <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#252D32" vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    stroke="#94A3B8"
+                    fontSize={11}
+                    tickLine={false}
+                    tickMargin={6}
+                    minTickGap={16}
+                  />
                   <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0A1929',
-                      borderColor: '#1B3045',
-                      borderRadius: '12px',
+                      backgroundColor: '#101416',
+                      borderColor: '#252D32',
+                      borderRadius: '10px',
                       fontSize: '12px',
                       color: '#F1F5F9',
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  <Area type="monotone" dataKey="total" name="Total" stroke="#00E5FF" fill="url(#gradTotal)" strokeWidth={2} />
-                  <Area type="monotone" dataKey="critical" name="Critical" stroke="#FF4757" fill="url(#gradCritical)" strokeWidth={2} />
+                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
+                  <Area type="monotone" dataKey="total" name="Total" stroke="#22D3EE" fill="url(#gradTotal)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="critical" name="Critical" stroke="#EF4444" fill="url(#gradCritical)" strokeWidth={2} />
                   <Area type="monotone" dataKey="high" name="High" stroke="#F59E0B" fill="transparent" strokeWidth={1.5} />
                   <Area type="monotone" dataKey="medium" name="Medium" stroke="#8B5CF6" fill="transparent" strokeWidth={1.5} />
-                  <Area type="monotone" dataKey="low" name="Low" stroke="#00E5A0" fill="transparent" strokeWidth={1.5} />
+                  <Area type="monotone" dataKey="low" name="Low" stroke="#10B981" fill="transparent" strokeWidth={1.5} />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -334,24 +322,19 @@ export function Overview() {
         {/* AI Operations Agent Panel */}
         <div className="ai-panel-glow rounded-2xl p-5 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#8B5CF6]/20 border border-[#8B5CF6]/40 flex items-center justify-center text-[#C026D3]">
-                <BrainCircuit className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-[#F1F5F9]">AI Operations Agent</h2>
-                <p className="text-[11px] text-[#94A3B8]">
-                  Mode: <span className="text-[#C026D3] font-semibold uppercase">{health?.ai_mode || '—'}</span>
-                </p>
-              </div>
-            </div>
+            <AICoreOrb state={coreState} />
             <button
               onClick={() => navigate('/ai-diagnosis')}
-              className="text-xs text-[#00E5FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs text-[#22D3EE] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
               Workspace <ExternalLink className="w-3 h-3" />
             </button>
           </div>
+          <div className="text-[11px] text-[#94A3B8] -mt-2">
+            AI Mode: <span className="text-[#F59E0B] font-semibold uppercase">{health?.ai_mode || '—'}</span>
+          </div>
+
+          <NeuralSphere state={coreState} />
 
           {latestAnalyzed ? (
             <div className="space-y-2.5 text-xs">
@@ -449,6 +432,16 @@ export function Overview() {
             );
           })}
         </div>
+      </div>
+
+      {/* Infrastructure Topology & Live Incident Simulator */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <TopologyMap
+          backendHealthy={health?.status === 'healthy'}
+          dbConnected={health?.database === 'connected'}
+          hasCriticalIncident={(overview?.critical_incidents ?? 0) > 0}
+        />
+        <IncidentSimulator />
       </div>
 
       {/* Bottom Grid: Active Incidents + System Health + Live Activity Feed */}
@@ -600,6 +593,6 @@ export function Overview() {
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

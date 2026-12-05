@@ -19,11 +19,13 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import SessionLocal, get_db, init_db
+from app.models import chat as _chat_models  # noqa: F401
 from app.routes import (
     ai,
     analytics,
     approvals,
     auth,
+    chat,
     executions,
     incidents,
     monitoring,
@@ -128,6 +130,7 @@ app.include_router(runbooks.router)
 app.include_router(executions.router)
 app.include_router(approvals.router)
 app.include_router(analytics.router)
+app.include_router(chat.router)
 app.include_router(ai.router, prefix="/api/ai", tags=["AI Diagnostics"])
 
 

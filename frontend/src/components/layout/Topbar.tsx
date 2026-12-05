@@ -12,6 +12,8 @@ import {
   Shield,
   Wifi,
   WifiOff,
+  MonitorPlay,
+  Command,
 } from 'lucide-react';
 import { monitoringApi } from '@/api/monitoring';
 import { useAppStore } from '@/store/useAppStore';
@@ -30,7 +32,13 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings': 'Command Center Settings',
 };
 
-export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
+export function Topbar({
+  onOpenMobileMenu,
+  onOpenCommandPalette,
+}: {
+  onOpenMobileMenu: () => void;
+  onOpenCommandPalette?: () => void;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -44,6 +52,8 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const globalSearch = useAppStore((s) => s.globalSearch);
   const setGlobalSearch = useAppStore((s) => s.setGlobalSearch);
   const activityFeed = useAppStore((s) => s.activityFeed);
+  const demoMode = useAppStore((s) => s.demoMode);
+  const toggleDemoMode = useAppStore((s) => s.toggleDemoMode);
 
   const { data: healthData, isError: healthError } = useQuery({
     queryKey: ['topbar-health'],
@@ -77,7 +87,7 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   };
 
   return (
-    <header className="h-16 px-4 lg:px-6 bg-[#06101E]/90 backdrop-blur-md border-b border-[#1B3045] flex items-center justify-between gap-4 sticky top-0 z-30">
+    <header className="h-14 shrink-0 px-4 lg:px-6 bg-[#0D111C]/85 backdrop-blur-md border-b border-slate-800/80 flex items-center justify-between gap-4 z-30">
       <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onOpenMobileMenu}
@@ -187,6 +197,33 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
               {Math.min(9, activityFeed.length)}
             </span>
           )}
+        </button>
+
+        {/* Command Palette */}
+        {onOpenCommandPalette && (
+          <button
+            onClick={onOpenCommandPalette}
+            title="Command Palette (Ctrl+K)"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#111827] border border-slate-700/70 text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-[#8B5CF6]/50 transition-colors cursor-pointer"
+          >
+            <Command className="w-3 h-3" />
+            <span>K</span>
+          </button>
+        )}
+
+        {/* Demo Mode */}
+        <button
+          onClick={toggleDemoMode}
+          title="Toggle Hackathon Demo Mode"
+          className={cn(
+            'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer',
+            demoMode
+              ? 'bg-[#8B5CF6]/20 text-[#8B5CF6] border-[#8B5CF6]/50'
+              : 'bg-[#111827] text-[#94A3B8] border-slate-700/70 hover:text-[#F8FAFC]'
+          )}
+        >
+          <MonitorPlay className="w-3.5 h-3.5" />
+          <span>Demo</span>
         </button>
 
         {/* Refresh */}

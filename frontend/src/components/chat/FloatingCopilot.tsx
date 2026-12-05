@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Maximize2, MessageSquare, X } from 'lucide-react';
-import { CopilotView } from './CopilotView';
+const CopilotView = lazy(() => import('./CopilotView').then((module) => ({ default: module.CopilotView })));
 
 export function FloatingCopilot() {
   const [open, setOpen] = useState(false);
@@ -35,7 +35,9 @@ export function FloatingCopilot() {
             </button>
           </div>
           <div className="flex-1 min-h-0">
-            <CopilotView compact />
+            <Suspense fallback={<p className="p-4 text-sm">Loading Copilot?</p>}>
+              <CopilotView compact />
+            </Suspense>
           </div>
         </div>
       )}

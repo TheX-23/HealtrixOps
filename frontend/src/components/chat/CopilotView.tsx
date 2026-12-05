@@ -240,7 +240,7 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
               </div>
             </div>
             <div>
-              <div className="text-xs font-semibold text-[#F1F5F9]">Healtrix AI Copilot</div>
+              <div className="text-xs font-semibold text-[#F1F5F9]">HealtrixOps AI Copilot</div>
               <div className="text-[10px] text-[#94A3B8]">
                 Groq Primary · Gemini Fallback · Live Infra Tools
               </div>
@@ -266,7 +266,7 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
               </div>
               <div>
                 <h3 className="text-base font-semibold text-[#F1F5F9]">
-                  Ask Healtrix AI Copilot
+                  Ask HealtrixOps AI Copilot
                 </h3>
                 <p className="text-xs text-[#94A3B8] mt-1">
                   Ask about live infrastructure metrics, active incidents, root cause analysis,
@@ -395,7 +395,7 @@ export function CopilotView({ compact = false }: { compact?: boolean }) {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask Healtrix AI Copilot anything..."
+            placeholder="Ask HealtrixOps AI Copilot anything..."
             disabled={streaming}
             className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0A1929] border border-[#1B3045] text-xs text-[#F1F5F9] placeholder:text-[#94A3B8]/70 focus:outline-none focus:border-[#00E5FF]/60"
           />
