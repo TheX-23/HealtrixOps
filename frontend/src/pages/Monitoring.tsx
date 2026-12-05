@@ -17,7 +17,7 @@ export function Monitoring() {
   const setPollingIntervalMs = useAppStore((s) => s.setPollingIntervalMs);
   const metricHistory = useAppStore((s) => s.metricHistory);
 
-  const [source, setSource] = useState('prod-web-01');
+  const [source, setSource] = useState('demo-web');
   const [title, setTitle] = useState('High CPU Utilization Alert');
   const [severity, setSeverity] = useState<SeverityLevel>('HIGH');
   const [description, setDescription] = useState('CPU utilization exceeded 90% threshold');

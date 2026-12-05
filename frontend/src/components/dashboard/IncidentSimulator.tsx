@@ -25,8 +25,8 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'server_down',
     title: 'Server Failure',
-    description: 'HTTP 503: prod-web-01 health probe failed 3 consecutive times.',
-    source: 'prod-web-01',
+    description: 'HTTP 503: demo-web health probe failed 3 consecutive times.',
+    source: 'demo-web',
     severity: 'CRITICAL',
     logs: '2026-12-05T02:40:00Z ERROR nginx[1042]: upstream connection refused on 127.0.0.1:8081',
     metrics: { http_status: 503, health_check_failures: 3 },
@@ -36,8 +36,8 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'high_cpu',
     title: 'High CPU Usage',
-    description: 'CPU utilization sustained at 96.4% for over 120 seconds on worker-node-02.',
-    source: 'worker-node-02',
+    description: 'CPU utilization sustained at 96.4% for over 120 seconds on demo-worker.',
+    source: 'demo-worker',
     severity: 'HIGH',
     logs: '2026-12-05T02:40:00Z WARN monitor: cpu_usage_percent=96.4 threshold=85.0',
     metrics: { cpu_usage_percent: 96.4, load_avg: 7.82 },
@@ -47,8 +47,8 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'db_failure',
     title: 'Database Failure',
-    description: 'Database connection pool exhausted: max_connections reached on postgres-primary.',
-    source: 'postgres-primary',
+    description: 'Database connection pool exhausted: max_connections reached on demo-db.',
+    source: 'demo-db',
     severity: 'CRITICAL',
     logs: '2026-12-05T02:40:00Z FATAL postgres: remaining connection slots are reserved',
     metrics: { active_connections: 100, max_connections: 100 },
