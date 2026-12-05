@@ -232,10 +232,11 @@ export function Overview() {
         </div>
       )}
 
-      {/* Middle Grid: Incident Trends + AI Operations Agent */}
+      {/* Middle Grid: Incident Trends + Operational Breakdown | AI Operations Agent */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Incident Trends Chart */}
-        <div className="lg:col-span-2 glass-card rounded-2xl p-4 sm:p-5">
+        <div className="lg:col-span-2 space-y-6">
+          {/* Incident Trends Chart */}
+          <div className="glass-card rounded-2xl p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
               <h2 className="text-sm font-semibold text-[#F1F5F9]">Incident Trends</h2>
@@ -316,6 +317,116 @@ export function Overview() {
                 </AreaChart>
               </ResponsiveContainer>
             )}
+          </div>
+          </div>
+
+          {/* Operational Breakdown: Severity Distribution + Top Categories */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Severity Distribution */}
+            <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#F1F5F9]">Severity Distribution</h3>
+                  <p className="text-xs text-[#94A3B8]">Breakdown across active &amp; historical incidents</p>
+                </div>
+                <span className="text-xs font-mono text-[#22D3EE] bg-[#22D3EE]/10 border border-[#22D3EE]/25 px-2 py-0.5 rounded-md">
+                  {(incidents || []).length} total
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {[
+                  { label: 'Critical', key: 'CRITICAL', color: '#EF4444' },
+                  { label: 'High', key: 'HIGH', color: '#F59E0B' },
+                  { label: 'Medium', key: 'MEDIUM', color: '#8B5CF6' },
+                  { label: 'Low', key: 'LOW', color: '#10B981' },
+                ].map((sev) => {
+                  const list = incidents || [];
+                  const count = list.filter((i) => (i.severity || '').toUpperCase() === sev.key).length;
+                  const pct = list.length > 0 ? Math.round((count / list.length) * 100) : 0;
+                  return (
+                    <div key={sev.key} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 text-[#F1F5F9] font-medium">
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: sev.color }}
+                          />
+                          {sev.label}
+                        </span>
+                        <span className="text-[#94A3B8] font-mono">
+                          {count} <span className="text-[11px] opacity-70">({pct}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[#07090B] overflow-hidden border border-[#252D32]/60">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%`, backgroundColor: sev.color }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Top Incident Categories */}
+            <div className="glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#F1F5F9]">Top Incident Categories</h3>
+                  <p className="text-xs text-[#94A3B8]">Most frequent operational domains</p>
+                </div>
+                <button
+                  onClick={() => navigate('/analytics')}
+                  className="text-xs text-[#22D3EE] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  Analytics <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              {(() => {
+                const list = incidents || [];
+                const counts: Record<string, number> = {};
+                for (const inc of list) {
+                  const cat = inc.category || 'Uncategorized';
+                  counts[cat] = (counts[cat] || 0) + 1;
+                }
+                const top = Object.entries(counts)
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 4);
+
+                if (top.length === 0) {
+                  return (
+                    <div className="text-xs text-[#94A3B8] py-8 text-center">
+                      No categorized incidents yet.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-2.5">
+                    {top.map(([cat, count]) => {
+                      const pct = list.length > 0 ? Math.round((count / list.length) * 100) : 0;
+                      return (
+                        <div
+                          key={cat}
+                          className="p-2.5 rounded-xl bg-[#06101E]/80 border border-[#1B3045] flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-[#F1F5F9] truncate">{cat}</div>
+                            <div className="text-[11px] text-[#94A3B8]">{pct}% of all incidents</div>
+                          </div>
+                          <span className="text-xs font-mono font-semibold text-[#22D3EE] bg-[#22D3EE]/10 border border-[#22D3EE]/25 px-2.5 py-1 rounded-lg shrink-0">
+                            {count}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         </div>
 
