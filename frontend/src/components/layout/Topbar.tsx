@@ -25,6 +25,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/approvals': 'Human-in-the-Loop Approvals',
   '/tickets': 'ITSM Tickets',
   '/analytics': 'Operations Analytics',
+  '/audit': 'Audit Logs',
+  '/simulator': 'Incident Simulator',
+  '/copilot': 'AI Copilot',
   '/settings': 'Command Center Settings',
 };
 

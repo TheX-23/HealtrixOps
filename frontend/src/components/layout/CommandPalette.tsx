@@ -14,6 +14,8 @@ const COMMANDS = [
   { label: 'Security & Approvals', path: '/approvals' },
   { label: 'ITSM Tickets', path: '/tickets' },
   { label: 'Analytics Dashboard', path: '/analytics' },
+  { label: 'Incident Simulator', path: '/simulator' },
+  { label: 'Audit Logs', path: '/audit' },
   { label: 'Settings', path: '/settings' },
 ];
 

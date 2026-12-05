@@ -28,7 +28,7 @@ export function Incidents() {
   const [source, setSource] = useState('monitoring-agent');
   const [severity, setSeverity] = useState<SeverityLevel>('HIGH');
   const [logs, setLogs] = useState('');
-  const [metricsText, setMetricsText] = useState('{"cpu_percent": 92.4}');
+  const [metricsText, setMetricsText] = useState('');
   const [autoAnalyze, setAutoAnalyze] = useState(true);
 
   const {
@@ -123,6 +123,14 @@ export function Incidents() {
 
   return (
     <div className="space-y-5">
+      {incidents && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Incident severity counts for current API filters">
+        {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((level) => (
+          <div key={level} className="glass-card flex items-center justify-between rounded-2xl p-3.5">
+            <SeverityBadge severity={level} />
+            <span className="font-mono text-lg">{incidents.filter((entry) => entry.severity === level).length}</span>
+          </div>
+        ))}
+      </div>}
       {/* Header & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -209,7 +217,7 @@ export function Incidents() {
         <div className="glass-card rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="border-b border-[#1B3045] bg-[#06101E]/60 text-[11px] text-[#94A3B8] uppercase">
                   <th className="py-3 px-4">ID</th>
                   <th className="py-3 px-4">Title</th>

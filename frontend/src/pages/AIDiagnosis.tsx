@@ -5,9 +5,11 @@ import { BrainCircuit, CheckCircle2, FileText, ShieldCheck } from 'lucide-react'
 import { incidentsApi } from '@/api/incidents';
 import { RiskBadge, SeverityBadge, StatusBadge } from '@/components/common/Badges';
 import { EmptyState, LoadingSkeleton } from '@/components/common/StateViews';
+import { useAppStore } from '@/store/useAppStore';
 import { formatTimestamp, safeStringify } from '@/utils/format';
 
 export function AIDiagnosis() {
+  const isAdmin = useAppStore((state) => state.authRole === 'admin');
   const { data: incidents, isLoading } = useQuery({
     queryKey: ['incidents'],
     queryFn: () => incidentsApi.list(),
@@ -20,7 +22,7 @@ export function AIDiagnosis() {
   const { data: auditLogs } = useQuery({
     queryKey: ['incident-audit', String(activeIncident?.id || '')],
     queryFn: () => incidentsApi.auditLogs(activeIncident!.id),
-    enabled: Boolean(activeIncident?.id),
+    enabled: isAdmin && Boolean(activeIncident?.id),
   });
 
   if (isLoading) return <LoadingSkeleton rows={4} />;
@@ -44,8 +46,11 @@ export function AIDiagnosis() {
     'Resolve',
   ];
   const s = (activeIncident?.status || '').toUpperCase();
-  const stageIdx =
-    s === 'RESOLVED' ? 7 : s === 'EXECUTING' ? 5 : s === 'PENDING_APPROVAL' ? 4 : s === 'ANALYZING' ? 1 : 0;
+  const stageIdx = ({
+    DETECTED: 0, ANALYZING: 1, DIAGNOSED: activeIncident?.recommended_runbook_id ? 3 : 2,
+    AWAITING_APPROVAL: 4, PENDING_APPROVAL: 4, EXECUTING: 5, AWAITING_VERIFICATION: 6, RESOLVED: 7,
+  } as Record<string, number>)[s] ?? -1;
+  const processing = s === 'ANALYZING' || s === 'EXECUTING' || s === 'AWAITING_VERIFICATION';
 
   return (
     <motion.div
@@ -61,11 +66,13 @@ export function AIDiagnosis() {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           {stages.map((label, idx) => {
-            const done = idx < stageIdx;
-            const current = idx === stageIdx;
+            const done = s === "RESOLVED" || idx < stageIdx;
+            const current = s !== "RESOLVED" && idx === stageIdx;
             return (
               <div
                 key={label}
+                aria-current={current ? "step" : undefined}
+                data-processing={current && processing ? true : undefined}
                 className={`px-2.5 py-2 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 ${
                   current
                     ? 'bg-[#F59E0B]/15 border-[#F59E0B]/50 text-[#F59E0B]'

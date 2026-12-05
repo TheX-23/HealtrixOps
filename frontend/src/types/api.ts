@@ -36,6 +36,11 @@ export interface Incident {
   root_cause?: string | null;
   recommended_action?: string | null;
   recommended_runbook_id?: string | null;
+  monitored_target?: string | null;
+  is_seeded?: number | boolean;
+  first_seen_at?: string | null;
+  analyzed_at?: string | null;
+  analysis_status?: string | null;
   risk_level?: string | null;
   requires_approval?: boolean;
   created_at: string;
@@ -71,10 +76,22 @@ export interface AuditLog {
 }
 
 export interface SystemMetrics {
-  cpu_percent: number;
-  memory_percent: number;
-  disk_percent: number;
-  uptime_seconds: number;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  disk_percent: number | null;
+  uptime_seconds: number | null;
+  collected_at?: string;
+  boot_time?: string;
+  scope?: string;
+  disk_filesystem?: string;
+  cpu_logical_cores?: number;
+  memory_used_mb?: number;
+  memory_available_mb?: number;
+  memory_total_mb?: number;
+  disk_used_gb?: number;
+  disk_available_gb?: number;
+  disk_total_gb?: number;
+  services?: { target: string; healthy: boolean; status: string; status_code?: number }[];
   timestamp?: string;
   [key: string]: unknown;
 }
@@ -93,6 +110,13 @@ export interface Runbook {
   name: string;
   description: string;
   category?: string;
+  enabled?: boolean;
+  supported_categories?: string[];
+  applicable_targets?: string[];
+  eligible_targets?: string[];
+  action_kind?: "remediation" | "diagnostic" | "unsupported";
+  allowed_parameters?: Record<string, { allowed_values?: (string | number | boolean)[] | null }>;
+  preconditions?: string[];
   risk_level: string;
   requires_approval: boolean;
   steps?: Array<string | { step?: string; command?: string; description?: string }>;
@@ -102,7 +126,9 @@ export interface Runbook {
 export interface RunbookExecutePayload {
   incident_id: number;
   runbook_id: string;
-  requested_by: string;
+  requested_by?: string;
+  target_id?: string;
+  parameters?: Record<string, string | number | boolean>;
 }
 
 export interface Execution {
@@ -114,6 +140,7 @@ export interface Execution {
   output?: string | null;
   error?: string | null;
   steps_completed?: unknown[];
+  verification_status?: string;
   started_at?: string | null;
   completed_at?: string | null;
   created_at?: string;
@@ -137,6 +164,7 @@ export interface Approval {
   evidence?: string | null;
   operational_impact?: string | null;
   snapshot_recorded?: boolean;
+  target_id?: string | null;
   execution_status?: string | null;
   verification_status?: string | null;
   expires_at?: string | null;

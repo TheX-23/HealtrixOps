@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
@@ -19,6 +19,10 @@ const colors: Record<string, string> = {
   APPROVED: 'text-[#10B981]',
   REJECTED: 'text-[#F43F5E]',
 };
+
+function needsReconfiguration(approval: Approval) {
+  return !approval.snapshot_recorded || !approval.target_id;
+}
 
 function statusLabel(value: string) {
   return value.trim().toUpperCase();
@@ -54,6 +58,7 @@ function Details({ approval }: { approval: Approval }) {
 }
 
 export function Approvals() {
+  const navigate = useNavigate();
   const client = useQueryClient();
   const administrator = useAppStore((state) => state.authRole === 'admin');
   const actor = useAppStore((state) => state.authActor);
@@ -63,20 +68,23 @@ export function Approvals() {
   const [filter, setFilter] = useState('');
   const [newestFirst, setNewestFirst] = useState(true);
   const [comment, setComment] = useState('');
-  const [decision, setDecision] = useState<{ approval: Approval; action: 'approve' | 'reject' } | null>(null);
-  const { data = [], isLoading, error, refetch } = useQuery({
+  const [decision, setDecision] = useState<{ approval: Approval; action: 'approve' | 'reject'; reconfigure?: boolean } | null>(null);
+  const { data = [], isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['approvals'],
     queryFn: approvalsApi.list,
     refetchInterval: 10000,
   });
   const mutation = useMutation({
-    mutationFn: ({ id, action, review }: { id: number; action: 'approve' | 'reject'; review: string }) =>
+    mutationFn: ({ id, action, review }: { id: number; action: 'approve' | 'reject'; review: string; reconfigure?: boolean }) =>
       approvalsApi.decide(id, action, review),
-    onSuccess: (approval) => {
+    onSuccess: (approval, request) => {
       client.setQueryData<Approval[]>(['approvals'], (rows) =>
         rows?.map((row) => row.id === approval.id ? approval : row));
       toast.success('Approval #' + approval.id + ' ' + statusLabel(approval.approval_status).toLowerCase());
       setDecision(null);
+      if (request.reconfigure && approval.approval_status === 'REJECTED') {
+        navigate('/runbooks?approval=required&incident=' + approval.incident_id);
+      }
       for (const key of ['incidents', 'executions', 'tickets', 'analytics']) {
         void client.invalidateQueries({ queryKey: [key] });
       }
@@ -100,13 +108,15 @@ export function Approvals() {
     ? Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id
     : Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
 
-  function openDecision(approval: Approval, action: 'approve' | 'reject') {
+  function openDecision(approval: Approval, action: 'approve' | 'reject', reconfigure = false) {
     setComment('');
-    setDecision({ approval, action });
+    setDecision({ approval, action, reconfigure });
   }
 
-  const active = decision && pending.some((row) => row.id === decision.approval.id);
-  const confirmLabel = decision?.action === 'reject' ? 'Reject' : 'Approve';
+  const current = decision && pending.find((row) => row.id === decision.approval.id);
+  const canConfirm = Boolean(current && administrator && online && comment.trim() &&
+    (decision?.action === 'reject' || !needsReconfiguration(current)));
+  const confirmLabel = decision?.reconfigure ? 'Reject & reconfigure' : decision?.action === 'reject' ? 'Reject' : 'Approve';
 
   return (
     <div className="space-y-5">
@@ -122,8 +132,22 @@ export function Approvals() {
       </div>
       {!online && <p role="status" className="text-xs text-[#F59E0B]">Backend offline. Decisions are paused.</p>}
       <section aria-label="Pending approvals" className="space-y-3">
-        <h2 className="text-sm font-semibold">Pending Approvals</h2>
-        {pending.length === 0 && <p className={'glass-card rounded-xl p-4 text-xs ' + muted}>No pending approvals.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Pending Approvals</h2>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={control} disabled={isFetching} onClick={() => void refetch()}>
+              {isFetching ? 'Refreshing?' : 'Refresh approvals'}
+            </button>
+            <Link to="/runbooks?approval=required" className="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 text-xs font-semibold text-cyan-200">
+              Request runbook approval
+            </Link>
+          </div>
+        </div>
+        {pending.length === 0 && <div className="glass-card rounded-xl p-4 text-xs">
+          <p className="font-semibold">No requests are waiting for review.</p>
+          <p className={'mt-1 ' + muted}>To create a request, select an incident and submit an approval-required runbook for its demo target.</p>
+        </div>}
+        {!administrator && pending.length > 0 && <p className={'text-xs ' + muted}>An administrator must sign in to approve or reject requests.</p>}
         <div className="grid gap-4 xl:grid-cols-2">
           <AnimatePresence initial={false}>
             {pending.map((approval) => (
@@ -144,13 +168,20 @@ export function Approvals() {
                 </div>
                 <p className={'text-xs ' + muted}>{runbook(approval)} · Requested {formatTimestamp(approval.created_at)}</p>
                 <Details approval={approval} />
+                {needsReconfiguration(approval) && (
+                  <p className="text-xs text-amber-300">This request lacks a verified target or security snapshot. Select Approve to review what is missing and prepare a replacement request.</p>
+                )}
                 <div className="flex gap-2">
-                  <button type="button" disabled={!administrator || !online || !approval.snapshot_recorded || mutation.isPending}
-                    onClick={() => openDecision(approval, 'approve')}
+                  <button type="button" disabled={!administrator || !online || mutation.isPending}
+                    onClick={() => {
+                      if (needsReconfiguration(approval)) openDecision(approval, 'reject', true);
+                      else openDecision(approval, 'approve');
+                    }}
                     className={decisionButton + ' border-emerald-500/40 bg-emerald-500/15 text-emerald-300'}>Approve</button>
                   <button type="button" disabled={!administrator || !online || mutation.isPending}
                     onClick={() => openDecision(approval, 'reject')}
                     className={decisionButton + ' border-rose-500/40 bg-rose-500/15 text-rose-300'}>Reject</button>
+
                 </div>
               </motion.article>
             ))}
@@ -201,12 +232,19 @@ export function Approvals() {
       </section>
 
       {decision && (
-        <ConfirmDialog open title={confirmLabel + ' approval #' + decision.approval.id + '?'}
-          description={active ? 'Signed-in reviewer: ' + (actor || '—') : 'This request is no longer pending.'}
+        <ConfirmDialog open title={decision.reconfigure
+          ? 'Approval setup required for #' + decision.approval.id
+          : confirmLabel + ' approval #' + decision.approval.id + '?'}
+          description={!current ? 'This request is no longer pending.' : decision.reconfigure
+            ? 'This request is missing a verified target or security snapshot. Confirm rejection, then choose an eligible runbook and target to create a fresh request for approval.'
+            : 'Signed-in reviewer: ' + (actor || '?')}
           confirmLabel={confirmLabel} destructive={decision.action === 'reject'} loading={mutation.isPending}
-          confirmDisabled={!administrator || !online || !active || !comment.trim()}
+          confirmDisabled={!canConfirm}
           onCancel={() => setDecision(null)}
-          onConfirm={() => mutation.mutate({ id: decision.approval.id, action: decision.action, review: comment.trim() })}>
+          onConfirm={() => {
+            if (!canConfirm || mutation.isPending) return;
+            mutation.mutate({ id: decision.approval.id, action: decision.action, review: comment.trim(), reconfigure: decision.reconfigure });
+          }}>
           <label className="block space-y-1 text-xs">
             <span>{decision.action === 'reject' ? 'Rejection reason' : 'Review comment'}</span>
             <textarea className={control + ' block w-full'} required maxLength={1000} rows={3} value={comment}

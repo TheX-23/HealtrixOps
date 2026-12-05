@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Database, Send, Server } from 'lucide-react';
@@ -6,9 +6,9 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { toast } from 'sonner';
 import { monitoringApi } from '@/api/monitoring';
 import { useAppStore } from '@/store/useAppStore';
-import { SpeedometerGauge } from '@/components/dashboard/SpeedometerGauge';
-import { UptimeInstrument } from '@/components/dashboard/UptimeInstrument';
-import { TopologyMap } from '@/components/dashboard/TopologyMap';
+import { TelemetryCluster } from '@/components/dashboard/TelemetryCluster';
+import { useTelemetry } from '@/hooks/useTelemetry';
+
 import type { SeverityLevel } from '@/types/api';
 
 export function Monitoring() {
@@ -16,22 +16,13 @@ export function Monitoring() {
   const pollingIntervalMs = useAppStore((s) => s.pollingIntervalMs);
   const setPollingIntervalMs = useAppStore((s) => s.setPollingIntervalMs);
   const metricHistory = useAppStore((s) => s.metricHistory);
-  const pushMetricSample = useAppStore((s) => s.pushMetricSample);
 
   const [source, setSource] = useState('prod-web-01');
   const [title, setTitle] = useState('High CPU Utilization Alert');
   const [severity, setSeverity] = useState<SeverityLevel>('HIGH');
   const [description, setDescription] = useState('CPU utilization exceeded 90% threshold');
 
-  const { data: metrics, dataUpdatedAt } = useQuery({
-    queryKey: ['monitoring', 'metrics'],
-    queryFn: monitoringApi.metrics,
-    refetchInterval: pollingIntervalMs,
-  });
-
-  useEffect(() => {
-    if (metrics) pushMetricSample(metrics);
-  }, [metrics, pushMetricSample]);
+  const { data: metrics, dataUpdatedAt, telemetryState } = useTelemetry();
 
   const { data: health } = useQuery({
     queryKey: ['health'],
@@ -62,7 +53,6 @@ export function Monitoring() {
     });
   };
 
-  const backendOnline = useAppStore((s) => s.backendOnline);
 
   return (
     <motion.div
@@ -105,47 +95,33 @@ export function Monitoring() {
       </div>
 
       {/* Current Metrics Instrument Cluster */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SpeedometerGauge
-          label="CPU Utilization"
-          value={metrics?.cpu_percent}
-          accentColor="#22D3EE"
-          disconnected={!backendOnline}
-          subtitle="Host CPU (Psutil)"
-        />
-        <SpeedometerGauge
-          label="Memory Usage"
-          value={metrics?.memory_percent}
-          accentColor="#F59E0B"
-          disconnected={!backendOnline}
-          subtitle="Host RAM (Psutil)"
-        />
-        <SpeedometerGauge
-          label="Disk Usage"
-          value={metrics?.disk_percent}
-          accentColor="#10B981"
-          disconnected={!backendOnline}
-          subtitle="Host Filesystem"
-        />
-        <UptimeInstrument
-          uptimeSeconds={metrics?.uptime_seconds}
-          disconnected={!backendOnline}
-        />
-      </div>
+      <TelemetryCluster sample={metrics} state={telemetryState} receivedAt={dataUpdatedAt} />
 
-      <TopologyMap
-        backendHealthy={health?.status === 'healthy'}
-        dbConnected={health?.database === 'connected'}
-        hasCriticalIncident={false}
-      />
+      <section className="glass-card rounded-2xl p-5 space-y-3">
+        <h2 className="text-sm font-semibold">Configured service probes</h2>
+        {!metrics?.services?.length ? <p className="text-xs text-slate-400">
+          {telemetryState === 'Live' ? 'No HTTP probes configured. Container statistics are unavailable.' : 'Service telemetry unavailable.'}
+        </p> : <div className="grid gap-3 md:grid-cols-2">
+          {metrics.services.map((service) => (
+            <details key={service.target} className="rounded-xl border border-[#252D32] p-3 text-xs">
+              <summary className="cursor-pointer break-all">
+                <span className={telemetryState !== 'Live' ? 'text-slate-400' : service.healthy ? 'text-emerald-300' : 'text-rose-300'}>
+                  {telemetryState !== 'Live' ? telemetryState : service.healthy ? 'Available' : 'Unavailable'}
+                </span>{' ? '}{service.target}
+              </summary>
+              <p className="mt-2 text-slate-400">HTTP response {service.status_code ?? 'unavailable'} ? {service.status}</p>
+            </details>
+          ))}
+        </div>}
+      </section>
 
       {/* Live Chart + Test Event Form */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 glass-card rounded-2xl p-5">
           <div className="mb-4">
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">Live Telemetry Stream</h2>
+            <h2 className="text-sm font-semibold text-[#F1F5F9]">Resource Utilization History</h2>
             <p className="text-xs text-[#94A3B8]">
-              In-memory session samples ({metricHistory.length}/30 collected)
+              Session samples ({metricHistory.length}/30 collected)
             </p>
           </div>
           <div className="h-72">
@@ -163,9 +139,9 @@ export function Monitoring() {
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
-                <Line type="monotone" dataKey="cpu_percent" name="CPU %" stroke="#00E5FF" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="memory_percent" name="Memory %" stroke="#8B5CF6" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="disk_percent" name="Disk %" stroke="#00E5A0" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="cpu_percent" isAnimationActive={false} name="CPU %" stroke="#00E5FF" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="memory_percent" isAnimationActive={false} name="Memory %" stroke="#8B5CF6" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="disk_percent" isAnimationActive={false} name="Disk %" stroke="#00E5A0" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

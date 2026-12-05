@@ -49,7 +49,7 @@ def get_db():
 def init_db():
     """Create all database tables and apply safe non-destructive schema upgrades."""
     # Import models so they are registered with Base.metadata
-    from app.models import incident, ticket, execution, audit, verification  # noqa: F401
+    from app.models import incident, ticket, execution, audit, verification, chat  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

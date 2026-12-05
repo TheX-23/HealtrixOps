@@ -37,6 +37,8 @@ def _collect_host_metrics_sync() -> Dict[str, Any]:
     observations: List[Dict[str, Any]] = []
     flat: Dict[str, Any] = {
         "collected_at": now_iso,
+        "scope": settings.MONITORING_SCOPE,
+        "disk_filesystem": settings.MONITORING_FILESYSTEM,
         "collection_status": "ok",
     }
 
@@ -44,6 +46,7 @@ def _collect_host_metrics_sync() -> Dict[str, Any]:
     try:
         cpu_percent = round(float(psutil.cpu_percent(interval=0.1)), 2)
         flat["cpu_usage_percent"] = cpu_percent
+        flat["cpu_logical_cores"] = psutil.cpu_count()
         observations.append(
             {
                 "metric_name": "cpu_usage_percent",
@@ -74,6 +77,7 @@ def _collect_host_metrics_sync() -> Dict[str, Any]:
         mem_percent = round(float(memory.percent), 2)
         flat["memory_usage_percent"] = mem_percent
         flat["memory_used_mb"] = round(memory.used / (1024 * 1024), 2)
+        flat["memory_available_mb"] = round(memory.available / (1024 * 1024), 2)
         flat["memory_total_mb"] = round(memory.total / (1024 * 1024), 2)
         observations.append(
             {
@@ -101,10 +105,11 @@ def _collect_host_metrics_sync() -> Dict[str, Any]:
 
     # Disk
     try:
-        disk = psutil.disk_usage("/")
+        disk = psutil.disk_usage(settings.MONITORING_FILESYSTEM)
         disk_percent = round(float(disk.percent), 2)
         flat["disk_usage_percent"] = disk_percent
         flat["disk_used_gb"] = round(disk.used / (1024 * 1024 * 1024), 2)
+        flat["disk_available_gb"] = round(disk.free / (1024 * 1024 * 1024), 2)
         flat["disk_total_gb"] = round(disk.total / (1024 * 1024 * 1024), 2)
         observations.append(
             {
@@ -132,7 +137,9 @@ def _collect_host_metrics_sync() -> Dict[str, Any]:
 
     # Uptime & Process health
     try:
-        uptime_seconds = max(0, int(time.time() - psutil.boot_time()))
+        boot_time = psutil.boot_time()
+        uptime_seconds = max(0, int(time.time() - boot_time))
+        flat["boot_time"] = datetime.fromtimestamp(boot_time, timezone.utc).isoformat()
         proc = psutil.Process(os.getpid())
         proc_rss_mb = round(proc.memory_info().rss / (1024 * 1024), 2)
         flat["system_uptime_seconds"] = uptime_seconds
@@ -180,6 +187,9 @@ class MonitoringService:
     """Collects metrics, evaluates thresholds with hysteresis/cooldown, and deduplicates incidents."""
 
     def __init__(self) -> None:
+        self._latest_host_sample: Optional[Dict[str, Any]] = None
+        self._host_sample_lock: Optional[asyncio.Lock] = None
+        self._host_sample_at = 0.0
         self._task: Optional[asyncio.Task] = None
         self._stop_event: Optional[asyncio.Event] = None
         self._creation_lock: Optional[asyncio.Lock] = None
@@ -194,6 +204,8 @@ class MonitoringService:
 
     def reset_runtime_state(self) -> None:
         """Reset in-memory streaks and counters (primarily for deterministic tests)."""
+        self._latest_host_sample = None
+        self._host_sample_lock = None
         self._violation_streaks.clear()
         self.last_collection_at = None
         self.last_collection_error = None
@@ -209,7 +221,13 @@ class MonitoringService:
 
     async def collect_metrics(self) -> Dict[str, Any]:
         """Collect host metrics off the event loop and probe configured service targets."""
-        data = await asyncio.to_thread(_collect_host_metrics_sync)
+        if self._host_sample_lock is None:
+            self._host_sample_lock = asyncio.Lock()
+        async with self._host_sample_lock:
+            if self._latest_host_sample is None or time.monotonic() - self._host_sample_at >= 1:
+                self._latest_host_sample = await asyncio.to_thread(_collect_host_metrics_sync)
+                self._host_sample_at = time.monotonic()
+            data = {**self._latest_host_sample, "observations": list(self._latest_host_sample["observations"])}
         services: List[Dict[str, Any]] = []
         now_iso = data["collected_at"]
 

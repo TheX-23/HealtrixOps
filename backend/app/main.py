@@ -22,6 +22,7 @@ from app.database import SessionLocal, get_db, init_db
 from app.routes import (
     ai,
     analytics,
+    chat,
     approvals,
     auth,
     executions,
@@ -121,6 +122,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 # Register REST routers
 app.include_router(auth.router)
+app.include_router(chat.router)
 app.include_router(incidents.router)
 app.include_router(tickets.router)
 app.include_router(monitoring.router)

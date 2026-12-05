@@ -112,7 +112,7 @@ export const useAppStore = create<AppState>()(
         })),
       clearActivity: () => set({ activityFeed: [] }),
       pushMetricSample: (sample) =>
-        set((s) => ({
+        set((s) => sample.collected_at && s.metricHistory.at(-1)?.collected_at === sample.collected_at ? s : ({
           metricHistory: [
             ...s.metricHistory,
             { ...sample, capturedAt: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) },

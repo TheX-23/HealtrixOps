@@ -6,16 +6,27 @@ from sqlalchemy.orm import Session
 from app.auth import AuthContext, require_operator
 from app.database import get_db
 from app.schemas.common import ok
-from app.schemas.execution import ExecutionResponse, RunbookExecuteRequest
+from app.schemas.execution import ExecutionResponse, RunbookExecuteRequest, RunbookInfo
 from app.services.execution_service import execution_service
+from app.services.target_registry import target_registry
 from app.services.runbook_integration_service import runbook_integration_service
 
 router = APIRouter(prefix="/api/runbooks", tags=["Runbooks"])
 
 
+def _catalog_entry(runbook: RunbookInfo) -> dict:
+    return {
+        **runbook.model_dump(),
+        "eligible_targets": [
+            target for target in runbook.applicable_targets
+            if target_registry.is_eligible_for_action(target, runbook.action_identifier)
+        ] if runbook.enabled and runbook.action_kind != "unsupported" else [],
+    }
+
+
 @router.get("", dependencies=[Depends(require_operator)])
 def list_runbooks():
-    runbooks = [rb.model_dump() for rb in runbook_integration_service.list_runbooks()]
+    runbooks = [_catalog_entry(rb) for rb in runbook_integration_service.list_runbooks()]
     return ok(data=runbooks, message="Runbooks retrieved successfully")
 
 
@@ -27,7 +38,7 @@ def get_runbook(runbook_id: str):
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Runbook '{runbook_id}' not found",
         )
-    return ok(data=runbook.model_dump(), message="Runbook retrieved successfully")
+    return ok(data=_catalog_entry(runbook), message="Runbook retrieved successfully")
 
 
 @router.post("/execute", status_code=status.HTTP_202_ACCEPTED)

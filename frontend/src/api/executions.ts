@@ -1,7 +1,7 @@
 import { apiClient, unwrap } from './client';
 import type { ApiEnvelope, Execution } from '@/types/api';
 
-interface ExecutionResponse extends Omit<Execution, 'runbook_id' | 'status'> {
+export interface ExecutionResponse extends Omit<Execution, 'runbook_id' | 'status'> {
   runbook_id?: string | null;
   runbook_name?: string;
   execution_status?: string;
@@ -9,7 +9,7 @@ interface ExecutionResponse extends Omit<Execution, 'runbook_id' | 'status'> {
   error_reason?: string | null;
 }
 
-function normalizeExecution(row: ExecutionResponse): Execution {
+export function normalizeExecution(row: ExecutionResponse): Execution {
   return {
     ...row,
     runbook_id: row.runbook_id ?? row.runbook_name ?? '',

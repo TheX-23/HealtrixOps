@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { WorkspaceHeader } from './WorkspaceHeader';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { CommandPalette } from './CommandPalette';
@@ -11,6 +12,7 @@ import { AuthGate } from '@/components/auth/AuthGate';
 import { FloatingCopilot } from '@/components/chat/FloatingCopilot';
 
 export function AppShell() {
+  const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const authToken = useAppStore((s) => s.authToken);
@@ -63,7 +65,12 @@ export function AppShell() {
 
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
           <div className="max-w-[1600px] w-full mx-auto">
-            {authToken ? <Outlet /> : <AuthGate />}
+            {authToken ? (
+              <div key={pathname} className={pathname === '/' ? undefined : 'workspace-page'}>
+                <WorkspaceHeader />
+                <Outlet />
+              </div>
+            ) : <AuthGate />}
           </div>
         </main>
         {authToken && <FloatingCopilot />}

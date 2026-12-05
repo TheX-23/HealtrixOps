@@ -14,6 +14,8 @@ import { Executions } from '@/pages/Executions';
 import { Approvals } from '@/pages/Approvals';
 import { Tickets } from '@/pages/Tickets';
 import { Analytics } from '@/pages/Analytics';
+import { AuditLogs } from '@/pages/AuditLogs';
+import { IncidentSimulator } from '@/components/dashboard/IncidentSimulator';
 import { Settings } from '@/pages/Settings';
 
 const queryClient = new QueryClient({
@@ -44,6 +46,8 @@ export function App() {
               <Route path="/approvals" element={<Approvals />} />
               <Route path="/tickets" element={<Tickets />} />
               <Route path="/analytics" element={<Analytics />} />
+              <Route path="/audit" element={<AuditLogs />} />
+              <Route path="/simulator" element={<IncidentSimulator />} />
               <Route path="/settings" element={<Settings />} />
             </Route>
           </Routes>
